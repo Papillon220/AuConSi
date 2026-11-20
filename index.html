@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AutoConSim</title>
+  <link rel="stylesheet" href="css/style.css?v=1.0">
+  <script>/* Hell/Dunkel vor dem ersten Zeichnen setzen */ try { const t = JSON.parse(localStorage.getItem('acs-theme')); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* ignorieren */ }</script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+        <rect x="3" y="23" width="15" height="5" rx="2.5" fill="currentColor"/>
+        <rect x="5" y="16" width="11" height="6" rx="1.5" fill="#f2b705"/>
+        <path d="M14 17 L22 8 L28 14" fill="none" stroke="#f2b705" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M26 13 L29 18 L25 19 Z" fill="currentColor"/>
+      </svg>
+      <span>AutoConSim</span>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" role="tab" data-tab="overview">Overview</button>
+      <button class="tab-btn" role="tab" data-tab="sim">Simulation</button>
+    </nav>
+    <div class="head-right">
+      <button class="btn small demo-btn" id="demoBtn" title="Gesamtdemo: alle Ausbaustufen nacheinander im Vollbild – Esc beendet">▶ Demo</button>
+      <button class="btn small theme-btn" id="themeBtn" title="Darstellung: automatisch, hell oder dunkel">◐ Auto</button>
+      <div class="author">
+        <span class="author-name">Prof. Dr.-Ing. Frank Bender</span>
+        <span class="author-meta">DHBW Stuttgart · Letzte Änderung: <time class="last-modified">–</time> · <span class="version"></span></span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============================== Overview ============================== -->
+    <section id="tab-overview" class="tab active" role="tabpanel">
+      <div class="hero">
+        <div class="hero-text">
+          <div class="eyebrow">Labor · Duale Hochschule Baden-Württemberg mit dualen Partnern</div>
+          <h1>Automatisierte mobile Arbeitsmaschinen</h1>
+          <p>Ein hydraulischer Raupenbagger und autonome Dumper im Maßstab 1:12 arbeiten auf einer Modellbaustelle in der Sandkiste. Studierende nehmen Fahrzeuge, Vernetzung und Automatisierung in Study Challenges und Hackathons schrittweise in Betrieb – bis zum <b>autonomen Betrieb</b>: Der Bagger erkennt den Splithaufen und die Parkposition des Dumpers, belädt ihn, der Dumper fährt autonom zum Abladepunkt, umfährt Hindernisse und weicht anderen Fahrzeugen aus. Ein <b>Command Center</b> gibt Missionen vor, überwacht alles und greift bei Bedarf ein.</p>
+        </div>
+        <ul class="facts">
+          <li><b>1:12</b><span>Maßstab, hydraulisch aktuiert</span></li>
+          <li><b>Jetson Orin Nano</b><span>auf jeder Maschine</span></li>
+          <li><b>MATLAB/Simulink + ROS2</b><span>modellbasierte Entwicklung</span></li>
+          <li><b>MM7.10 · Ultraschall · Kamera · Lidar</b><span>Sensorik</span></li>
+          <li><b>WLAN · ROS2/DDS</b><span>Vernetzung aller Maschinen</span></li>
+        </ul>
+      </div>
+
+      <div class="ov-bar">
+        <div class="ov-ctl"><span class="ctl-lbl">Lead anzeigen</span>
+          <div class="seg" id="ovLeadSeg"><button data-lead="all" class="active">Alle</button><button data-lead="dhbw">DHBW</button><button data-lead="rexroth">Bosch Rexroth AG</button><button data-lead="other">weitere</button></div>
+        </div>
+        <label class="inline-sel">Projektstart <input type="date" id="ovStart"></label>
+        <label class="inline-sel">Budget € <input type="number" id="ovBudget" min="0" step="1000" class="w-num"></label>
+        <span class="spacer"></span>
+        <div class="btn-row">
+          <button class="btn small" id="ovExport" title="Planung (Lead, Kosten, Status, Dauern) als JSON speichern">⤓ Export</button>
+          <button class="btn small" id="ovImport" title="Planung aus JSON laden">⤒ Import</button>
+          <button class="btn small" id="ovCSV" title="Kostenliste als CSV (Excel)">CSV</button>
+          <button class="btn small" id="ovReset" title="Alle Änderungen verwerfen">Zurücksetzen</button>
+          <input type="file" id="ovFile" accept=".json,application/json" hidden>
+        </div>
+      </div>
+
+      <div class="kpis" id="ovKpis"></div>
+
+      <h2 class="sec-title">Ausbaustufen</h2>
+      <div class="stage-strip" id="ovStrip"></div>
+      <div class="card det" id="ovDetail"></div>
+
+      <div class="ov-grid">
+        <div class="card">
+          <div class="card-head"><h3>Kosten je Ausbaustufe und Lead</h3><button class="btn small" id="ovCostTbl">Tabelle</button></div>
+          <div class="legend" id="ovCostLegend"></div>
+          <div id="ovCost"></div>
+          <p class="hint">Schätzwerte netto, je Komponente editierbar. Bewegen Sie die Maus über einen Balken für Details.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Systemarchitektur</h3><span class="muted" id="ovArchStage"></span></div>
+          <div id="ovArch"></div>
+          <p class="hint"><b>●</b> neu in der gewählten Stufe · grau: kommt in späteren Stufen</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Timeline (abgeleitet aus Dauern und Abhängigkeiten)</h3><span class="muted" id="ovGanttInfo"></span></div>
+        <div class="legend">
+          <span><i class="sw box" style="--c:var(--lead-dhbw)"></i>DHBW</span><span><i class="sw box" style="--c:var(--lead-rexroth)"></i>Bosch Rexroth AG</span><span><i class="sw box" style="--c:var(--lead-other)"></i>weitere</span>
+          <span><i class="sw box hatch"></i>Beschaffung</span><span><i class="sw box crit"></i>kritischer Pfad</span>
+        </div>
+        <div class="gantt-wrap" id="ovGantt"></div>
+      </div>
+    </section>
+
+    <!-- ============================== Simulation ============================== -->
+    <section id="tab-sim" class="tab" role="tabpanel">
+      <div class="layout">
+        <aside class="panel">
+          <div class="card">
+            <h3>Ausbaustufe</h3>
+            <div class="seg vseg" id="smStageSeg"></div>
+            <p class="stage-info" id="smStageInfo"></p>
+          </div>
+          <div class="card">
+            <h3>Komponenten an Bord</h3>
+            <p class="hint">Maus darüber: im Modell hervorheben · Klick: Erklärung</p>
+            <div id="smParts" class="parts"></div>
+          </div>
+          <div class="card">
+            <h3>Teilprojekte dieser Stufe</h3>
+            <ul class="tp-list" id="smTasks"></ul>
+          </div>
+          <div class="card">
+            <h3>Benötigte Kompetenzen</h3>
+            <div class="chips" id="smComp"></div>
+          </div>
+        </aside>
+
+        <div class="center" id="smCenter">
+          <div class="toolbar">
+            <div class="seg" id="smCamSeg">
+              <button data-cam="overview" class="active">Übersicht</button><button data-cam="top">Draufsicht</button><button data-cam="exc">Bagger</button><button data-cam="d1">Dumper</button><button data-cam="drone">Drohne</button>
+            </div>
+            <label class="inline-sel">Kamerabild <select id="smInset"><option value="off">aus</option><option value="exc" selected>Bagger</option><option value="d1">Dumper 1</option><option value="d2">Dumper 2</option><option value="drone">Drohne</option></select></label>
+            <label class="chk"><input type="checkbox" id="smSensors" checked> Sensorik</label>
+            <label class="chk"><input type="checkbox" id="smPaths" checked> Pfade</label>
+            <label class="chk"><input type="checkbox" id="smLabelsChk" checked> Beschriftung</label>
+            <span class="spacer"></span>
+            <label class="inline-sel">Tempo <select id="smSpeed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+            <button class="btn small" id="smPause">⏸ Pause</button>
+            <button class="btn small primary" id="smDemoStage">▶ Demo</button>
+          </div>
+          <div class="view-wrap" id="smView">
+            <div class="labels" id="smLabels"></div>
+            <div class="callouts" id="smCallouts"></div>
+            <div class="hud" id="smHud"></div>
+            <div class="inset-lbl" id="smInsetLbl" hidden></div>
+            <div class="place-hint" id="smPlaceHint" hidden>Klick auf den Boden setzt ein Hindernis, das die Karte nicht kennt</div>
+            <div class="freeze" id="smFreeze" hidden>
+              <div class="fz-tag">⏸ Freeze</div>
+              <div class="fz-cap" id="smFreezeCap"></div>
+              <div class="fz-bar"><div id="smFreezeBar"></div></div>
+              <div class="fz-hint">Klick oder Leertaste: weiter</div>
+            </div>
+            <div class="demo-banner">
+              <div><b>AutoConSim</b> – <span id="smDemoTitle"></span></div>
+              <div class="demo-author">Prof. Dr.-Ing. Frank Bender · DHBW Stuttgart · <span class="version"></span></div>
+            </div>
+            <button class="demo-exit" id="smDemoExit" title="Demo beenden (Esc)">✕ Demo beenden (Esc)</button>
+          </div>
+          <div class="below">
+            <div class="card map-card">
+              <div class="card-head"><h3>Lagebild (Karte des Command Centers)</h3></div>
+              <canvas id="smMap"></canvas>
+              <div class="legend small">
+                <span><i class="sw box" style="--c:var(--map-occ)"></i>bekanntes Hindernis</span><span><i class="sw box dash"></i>unbekannt</span><span><i class="sw box" style="--c:var(--map-infl)"></i>Sicherheitszone</span><span><i class="sw box" style="--c:var(--pile)"></i>Schüttgut</span>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Kennzahlen</h3>
+              <div class="stats" id="smKpi"></div>
+            </div>
+            <div class="card">
+              <h3>Hydraulik Bagger</h3>
+              <div class="hyd" id="smHyd"></div>
+              <p class="hint">Ventilöffnung je Funktion; die Pumpe begrenzt den Gesamtvolumenstrom.</p>
+            </div>
+          </div>
+        </div>
+
+        <aside class="panel cc">
+          <div class="cc-head">Command Center</div>
+          <div class="card">
+            <h3>Mission</h3>
+            <div class="grid2">
+              <label>Fuhren<select id="smTarget"><option value="3">3</option><option value="5">5</option><option value="10">10</option><option value="0" selected>Dauerbetrieb</option></select></label>
+              <label>Abladepunkt<div class="seg" id="smDumpSeg"><button data-dump="A" class="active">A</button><button data-dump="B">B</button></div></label>
+            </div>
+            <div class="btn-row"><button class="btn go" id="smStart">▶ Mission starten</button><button class="btn" id="smReset" title="Ausbaustufe neu laden">↺ Reset</button></div>
+            <p class="hint" id="smMissionHint"></p>
+          </div>
+          <div class="card">
+            <h3>Sicherheit &amp; Eingriffe</h3>
+            <button class="btn estop" id="smEstop">NOT-HALT</button>
+            <div class="btn-row">
+              <button class="btn small" id="smWifi">WLAN-Störung</button>
+              <button class="btn small" id="smPlace">＋ Hindernis</button>
+              <button class="btn small" id="smClear">Hindernisse entfernen</button>
+              <button class="btn small" id="smRefill">Schüttgut anliefern</button>
+              <button class="btn small" id="smSurvey" hidden>✈ Vermessungsflug</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Fahrzeuge</h3>
+            <div id="smVeh" class="vlist"></div>
+          </div>
+          <div class="card" id="smTeleCard">
+            <h3>Teleoperation</h3>
+            <div class="seg" id="smTeleSel"></div>
+            <div id="smTeleHelp"></div>
+          </div>
+          <div class="card">
+            <h3>Ereignisprotokoll</h3>
+            <ul class="log" id="smLog"></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast"></div>
+
+  <!-- three.js (Internetverbindung erforderlich) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script src="js/core.js?v=1.0"></script>
+  <script src="js/data.js?v=1.0"></script>
+  <script src="js/overview.js?v=1.0"></script>
+  <script src="js/sim.js?v=1.0"></script>
+  <script src="js/scene.js?v=1.0"></script>
+  <script src="js/simtab.js?v=1.0"></script>
+  <script src="js/main.js?v=1.0"></script>
+</body>
+</html>

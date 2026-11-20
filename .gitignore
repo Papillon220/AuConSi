@@ -1,0 +1,10 @@
+# Systemdateien
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Lokale Einstellungen von Claude Code
+.claude/settings.local.json
+
+# Persönliche Unterlagen (nicht Teil der App)
+*.pdf
