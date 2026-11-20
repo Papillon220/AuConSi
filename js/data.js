@@ -88,8 +88,8 @@
     { id: 'c-ml', stage: 0, name: 'MATLAB/Simulink inkl. ROS-, Embedded- und GPU-Coder (Campuslizenz)', cat: 'Software', veh: 'cc', qty: 1, price: 0, lead: 'dhbw' },
     { id: 'c-ros', stage: 0, name: 'ROS2 Jazzy, Nav2, Foxglove (Open Source)', cat: 'Software', veh: 'all', qty: 1, price: 0, lead: 'dhbw' },
     // S1 – Inbetriebnahme & Teleoperation
-    { id: 'c-exc', stage: 1, name: 'Hydraulik-Raupenbagger 1:12 (Pumpe, Ventilblock, Drehwerk, Fahrmotoren)', cat: 'Fahrzeug', veh: 'exc', qty: 1, price: 6500, lead: 'dhbw' },
-    { id: 'c-dmp', stage: 1, name: 'Hydraulik-Dumper 1:12 (Frontkippmulde, Knicklenkung)', cat: 'Fahrzeug', veh: 'dmp', qty: 1, price: 3800, lead: 'dhbw' },
+    { id: 'c-exc', stage: 1, name: 'Hydraulik-Raupenbagger 1:12, Geometrie angelehnt an JCB JS220 (Pumpe, Ventilblock, Drehwerk, Fahrmotoren)', cat: 'Fahrzeug', veh: 'exc', qty: 1, price: 6500, lead: 'dhbw' },
+    { id: 'c-dmp', stage: 1, name: 'Knickgelenkter Hydraulik-Dumper 1:12, angelehnt an Wacker Neuson DV90 (Mulde hinten)', cat: 'Fahrzeug', veh: 'dmp', qty: 1, price: 3800, lead: 'dhbw' },
     { id: 'c-valve', stage: 1, name: 'Proportionalventile & Ventiltreiber (Nachrüstung, Kennlinien)', cat: 'Hydraulik', veh: 'all', qty: 2, price: 420, lead: 'rexroth' },
     { id: 'c-jet', stage: 1, name: 'NVIDIA Jetson Orin Nano Super Dev Kit 8 GB + NVMe', cat: 'Rechner & Elektronik', veh: 'all', qty: 2, price: 320, lead: 'dhbw' },
     { id: 'c-mcu', stage: 1, name: 'Low-Level-Controller (Mikrocontroller, PWM, Watchdog, micro-ROS)', cat: 'Rechner & Elektronik', veh: 'all', qty: 2, price: 90, lead: 'dhbw' },
@@ -181,7 +181,7 @@
   // ---------------------------------------------------------------------------
   ACS.COMP3D = {
     'exc.hyd': { stage: 1, veh: 'exc', name: 'Hydraulikpumpe & Ventilblock', text: 'Elektrisch angetriebene Pumpe, Proportionalventile je Funktion. Der Volumenstrom wird bei gleichzeitigen Bewegungen auf die Pumpenleistung begrenzt.' },
-    'exc.cyl': { stage: 1, veh: 'exc', name: 'Hydraulikzylinder', text: 'Ausleger-, Stiel- und Löffelzylinder – Gelenkgeschwindigkeit folgt dem Ventilstrom, begrenzt durch die Pumpe.' },
+    'exc.cyl': { stage: 1, veh: 'exc', name: 'Hydraulikzylinder', text: 'Zwei Auslegerzylinder, Stielzylinder und Löffelzylinder mit Umlenkhebel – Gelenkgeschwindigkeit folgt dem Ventilstrom, begrenzt durch die Pumpe.' },
     'exc.swing': { stage: 1, veh: 'exc', name: 'Drehwerk', text: 'Hydraulischer Drehantrieb des Oberwagens; in Stufe 2 mit Drehgeber für den Drehwinkel.' },
     'exc.tracks': { stage: 1, veh: 'exc', name: 'Raupenfahrwerk', text: 'Zwei hydraulische Fahrmotoren, Lenkung über Geschwindigkeitsdifferenz der Ketten.' },
     'exc.jetson': { stage: 1, veh: 'exc', name: 'NVIDIA Jetson Orin Nano', text: 'ROS2-Knoten aus Simulink und Python/C++: Zustandsschätzung, Regelung, Wahrnehmung, Kommunikation.' },
@@ -191,8 +191,8 @@
     'exc.enc': { stage: 2, veh: 'exc', name: 'Drehgeber', text: 'Absoluter Drehwinkel des Oberwagens gegenüber dem Unterwagen.' },
     'exc.cam': { stage: 3, veh: 'exc', name: 'RGB-D-Stereokamera', text: 'Erkennt Schüttguthaufen und Dumpermulde (Deep Learning auf dem Jetson, TensorRT).' },
     'exc.lidar': { stage: 3, veh: 'exc', name: '3D-Lidar', text: 'Oberflächenmodell des Haufens → Grabpunkt und Volumen; Lage der Mulde für den Abwurf.' },
-    'dmp.drive': { stage: 1, veh: 'dmp', name: 'Fahrantrieb & Knicklenkung', text: 'Hydraulischer bzw. elektrischer Fahrantrieb, Lenkung über Knickgelenk-Zylinder.' },
-    'dmp.hyd': { stage: 1, veh: 'dmp', name: 'Kippzylinder', text: 'Hydraulische Frontkippmulde – Abladen am Zielpunkt.' },
+    'dmp.drive': { stage: 1, veh: 'dmp', name: 'Fahrantrieb & Knicklenkung', text: 'Allradantrieb, Lenkung über zwei Zylinder am Knickgelenk zwischen Vorder- und Hinterwagen (wie beim DV90).' },
+    'dmp.hyd': { stage: 1, veh: 'dmp', name: 'Kippzylinder', text: 'Mulde hinten: Der Dumper setzt rückwärts an den Abladehaufen und kippt nach hinten ab.' },
     'dmp.jetson': { stage: 1, veh: 'dmp', name: 'NVIDIA Jetson Orin Nano', text: 'Navigation (Nav2), Lokalisierung, Kollisionsvermeidung, Kommunikation mit Bagger und Command Center.' },
     'dmp.wifi': { stage: 1, veh: 'dmp', name: 'WLAN', text: 'Missionsaufträge, Status und Absichten (geplanter Pfad) über ROS2/DDS.' },
     'dmp.imu': { stage: 2, veh: 'dmp', name: 'Inertialsensor MM7.10', text: 'Gierrate und Neigung für die Odometrie; erkennt Schräglage beim Kippen.' },

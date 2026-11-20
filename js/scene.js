@@ -1,22 +1,36 @@
 /* ==========================================================================
    AutoConSim – 3D-Szene (three.js r147): Labor, Sandkiste, Maschinen,
    Sensorvisualisierung, Hervorhebung von Komponenten, Kameras
+   Bagger: Geometrie angelehnt an JCB JS220 (1:12), Löffelumlenkung als
+   Koppelgetriebe (Schwinge + Lasche). Dumper: Knicklenker angelehnt an
+   Wacker Neuson DV90 (1:12), Kabine vorn, Mulde hinten (Rückwärtskippen).
    ========================================================================== */
 (function () {
   'use strict';
   const ACS = window.ACS;
   const G = ACS.EXC_GEO, DM = ACS.DMP_GEO;
 
-  const mat = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.62, metalness: 0.08 }, o));
+  const mat = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.6, metalness: 0.08 }, o));
   const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; return me; };
   const cyl = (r1, r2, h, m, seg = 20) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), m); me.castShadow = true; return me; };
+  const zcyl = (r, w, m, x, y, z, seg = 20) => { const c = cyl(r, r, w, m, seg); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); return c; };
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  // Fläche aus 2D-Profil (x, y) quer extrudiert (Breite w, mittig in z)
+  const profile = (pts, w, m) => {
+    const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 }); g.translate(0, 0, -w / 2);
+    const me = new THREE.Mesh(g, m); me.castShadow = true; me.receiveShadow = true; return me;
+  };
+  // Balken zwischen zwei Punkten in einer Ebene (für Laschen, Schläuche)
+  const linkBox = (h, d, m) => { const g = new THREE.BoxGeometry(1, h, d); g.translate(0.5, 0, 0); const me = new THREE.Mesh(g, m); me.castShadow = true; return me; };
+  const setLink = (me, ax, ay, bx, by) => { me.position.set(ax, ay, me.position.z); me.rotation.z = Math.atan2(by - ay, bx - ax); me.scale.x = Math.hypot(bx - ax, by - ay); };
 
   // Prozedurale Texturen
   function canvasTex(w, h, draw, repeat) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+    t.userData = { canvas: c };
     return t;
   }
   function noiseFill(ctx, w, h, base, spread, n, rmin, rmax) {
@@ -32,27 +46,28 @@
     if (TEX.sand) return TEX;
     TEX.sand = canvasTex(512, 512, (c, w, h) => noiseFill(c, w, h, '#cbb38a', [55, 78, 32, 35], 9000, 0.6, 1.8), [6, 4]);
     TEX.gravel = canvasTex(256, 256, (c, w, h) => noiseFill(c, w, h, '#8d8a84', [32, 78, 30, 6], 2600, 1.2, 3.4), [3, 2]);
-    TEX.track = canvasTex(64, 16, (c, w, h) => { c.fillStyle = '#2a2a2a'; c.fillRect(0, 0, w, h); c.fillStyle = '#4a4a4a'; for (let x = 0; x < w; x += 8) c.fillRect(x, 0, 4, h); }, [8, 1]);
     TEX.floor = canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#9a9c9f'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 2; for (let x = 0; x <= w; x += 64) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); c.beginPath(); c.moveTo(0, x); c.lineTo(w, x); c.stroke(); } }, [6, 5]);
     TEX.wood = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#b07a45'; c.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { c.strokeStyle = `rgba(80,45,15,${0.1 + Math.random() * 0.2})`; c.beginPath(); const y = Math.random() * h; c.moveTo(0, y); c.bezierCurveTo(w / 3, y + 4, (2 * w) / 3, y - 4, w, y + 1); c.stroke(); } }, [4, 1]);
-    TEX.monitor = canvasTex(256, 160, (c, w, h) => {
-      c.fillStyle = '#0f1720'; c.fillRect(0, 0, w, h); c.fillStyle = '#c7d2de'; c.font = 'bold 13px sans-serif'; c.fillText('Command Center', 8, 18);
-      c.strokeStyle = '#3a8dde'; c.lineWidth = 2; c.strokeRect(8, 28, 140, 120); c.fillStyle = '#e8772e'; c.fillRect(40, 70, 10, 6); c.fillStyle = '#f2b705'; c.fillRect(24, 100, 12, 12);
-      c.strokeStyle = '#4cbb6c'; c.beginPath(); c.moveTo(50, 73); c.bezierCurveTo(90, 60, 110, 120, 140, 90); c.stroke();
-      for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#2b3a4a' : '#22303d'; c.fillRect(158, 28 + i * 20, 90, 16); c.fillStyle = '#9fb3c8'; c.font = '10px sans-serif'; c.fillText(['Bagger', 'Dumper 1', 'Dumper 2', 'Drohne', 'WLAN', 'NOT-HALT'][i], 162, 40 + i * 20); }
-    });
+    TEX.tread = canvasTex(64, 128, (c, w, h) => { c.fillStyle = '#1b1c1e'; c.fillRect(0, 0, w, h); c.fillStyle = '#2c2e31'; for (let y = 0; y < h; y += 16) { c.beginPath(); c.moveTo(4, y); c.lineTo(w / 2, y + 8); c.lineTo(w - 4, y); c.lineTo(w - 4, y + 5); c.lineTo(w / 2, y + 13); c.lineTo(4, y + 5); c.fill(); } }, [1, 3]);
     return TEX;
   }
-  function labelSprite(text, color = '#111', bg = 'rgba(255,255,255,0.9)', scale = 0.14) {
-    const t = canvasTex(128, 64, (c, w, h) => { c.fillStyle = bg; c.beginPath(); c.roundRect ? c.roundRect(4, 4, w - 8, h - 8, 12) : c.rect(4, 4, w - 8, h - 8); c.fill(); c.fillStyle = color; c.font = 'bold 38px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 2); });
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true })); s.scale.set(scale * 2, scale, 1); return s;
+  // gut lesbare Beschriftung als Sprite (hohe Auflösung, Breite passend zum Text)
+  function labelSprite(text, color = '#111', bg = 'rgba(255,255,255,0.92)', height = 0.08) {
+    const fs = 96, pad = 36, ctx0 = document.createElement('canvas').getContext('2d'); ctx0.font = `bold ${fs}px system-ui, sans-serif`;
+    const W = Math.ceil(ctx0.measureText(text).width + 2 * pad), H = fs + 2 * 22;
+    const t = canvasTex(W, H, (c, w, h) => {
+      c.fillStyle = bg; c.beginPath(); if (c.roundRect) c.roundRect(4, 4, w - 8, h - 8, 26); else c.rect(4, 4, w - 8, h - 8); c.fill();
+      c.fillStyle = color; c.font = `bold ${fs}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 4);
+    });
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true })); s.scale.set((height * W) / H, height, 1); return s;
   }
 
   // ---------------------------------------------------------------------------
   class Scene3D {
     constructor(host) {
       this.host = host;
-      this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+      this.renderer = new THREE.WebGLRenderer({ antialias: true });
       this.renderer.setPixelRatio(Math.min(2, devicePixelRatio));
       this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.outputEncoding = THREE.sRGBEncoding;
@@ -61,15 +76,13 @@
       this.camera = new THREE.PerspectiveCamera(42, 1, 0.02, 80);
       this.camera.position.set(0.6, 4.6, 5.4);
       this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
-      this.controls.target.set(0, 0, 0.1); this.controls.enableDamping = true; this.controls.maxPolarAngle = Math.PI * 0.49; this.controls.minDistance = 0.4; this.controls.maxDistance = 16;
-      this.insetCam = new THREE.PerspectiveCamera(62, 4 / 3, 0.02, 30);
-      // Licht
+      this.controls.target.set(0, 0, 0.1); this.controls.enableDamping = true; this.controls.maxPolarAngle = Math.PI * 0.49; this.controls.minDistance = 0.25; this.controls.maxDistance = 16;
+      this.insetCam = new THREE.PerspectiveCamera(62, 4 / 3, 0.01, 30);
       this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a66, 0.75); this.scene.add(this.hemi);
       const sun = (this.sun = new THREE.DirectionalLight(0xffffff, 0.95)); sun.position.set(-3, 7, 4); sun.castShadow = true;
       sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 4, bottom: -4, near: 1, far: 20 }); sun.shadow.bias = -0.0005;
       this.scene.add(sun);
-      this.parts = []; // {veh, comp, obj}
-      this.hl = []; this.hlT = 0;
+      this.parts = []; this.hl = []; this.hlT = 0;
       this.raycaster = new THREE.Raycaster();
       textures();
       this.buildLab();
@@ -97,27 +110,31 @@
       const floor = (this.floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 11), mat(0xffffff, { map: T.floor, roughness: 0.9 })));
       floor.rotation.x = -Math.PI / 2; floor.position.y = -0.002; floor.receiveShadow = true; S.add(floor);
       const sand = new THREE.Mesh(new THREE.PlaneGeometry(SB.x1 - SB.x0, SB.z1 - SB.z0), mat(0xffffff, { map: T.sand, roughness: 1 }));
-      sand.rotation.x = -Math.PI / 2; sand.position.y = 0.001; sand.receiveShadow = true; S.add(sand); this.sand = sand;
+      sand.rotation.x = -Math.PI / 2; sand.position.y = 0.001; sand.receiveShadow = true; S.add(sand);
       const wm = mat(0xffffff, { map: T.wood, roughness: 0.8 });
       const W = SB.x1 - SB.x0, D = SB.z1 - SB.z0, th = 0.06, wh = 0.16;
       S.add(box(W + 2 * th, wh, th, wm, 0, wh / 2 - 0.02, SB.z0 - th / 2), box(W + 2 * th, wh, th, wm, 0, wh / 2 - 0.02, SB.z1 + th / 2), box(th, wh, D, wm, SB.x0 - th / 2, wh / 2 - 0.02, 0), box(th, wh, D, wm, SB.x1 + th / 2, wh / 2 - 0.02, 0));
-      // Command Center
+      // Command Center (Echtmaßstab): Tisch, drei Monitore mit Live-Lagebild, PC, Gamepad, Stuhl
       const cc = new THREE.Group(); cc.position.set(-4.25, 0, 0.4); cc.rotation.y = -Math.PI / 2;
       const desk = mat(0xd9d4cc), dark = mat(0x2b2d31);
-      cc.add(box(1.6, 0.04, 0.7, desk, 0, 0.74, 0));
-      [[-0.75, -0.3], [0.75, -0.3], [-0.75, 0.3], [0.75, 0.3]].forEach(([x, z]) => cc.add(box(0.04, 0.74, 0.04, dark, x, 0.37, z)));
-      [-0.5, 0, 0.5].forEach((x, i) => {
-        const m = new THREE.Group(); m.position.set(x, 0.76, -0.2); m.rotation.y = (i - 1) * -0.3;
-        m.add(box(0.5, 0.31, 0.03, dark, 0, 0.27, 0));
-        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.28), new THREE.MeshBasicMaterial({ map: T.monitor })); scr.position.set(0, 0.27, 0.017); m.add(scr);
-        m.add(box(0.04, 0.12, 0.04, dark, 0, 0.06, 0)); cc.add(m);
+      cc.add(box(1.9, 0.04, 0.75, desk, 0, 0.74, 0));
+      [[-0.9, -0.32], [0.9, -0.32], [-0.9, 0.32], [0.9, 0.32]].forEach(([x, z]) => cc.add(box(0.04, 0.74, 0.04, dark, x, 0.37, z)));
+      this.monitors = [];
+      [-0.63, 0, 0.63].forEach((x, i) => {
+        const m = new THREE.Group(); m.position.set(x, 0.76, -0.2); m.rotation.y = (i - 1) * -0.28;
+        m.add(box(0.62, 0.38, 0.03, dark, 0, 0.33, 0));
+        const tex = canvasTex(1024, 620, () => {}); tex.minFilter = THREE.LinearMipmapLinearFilter;
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.59, 0.357), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(0, 0.33, 0.016); m.add(scr);
+        m.add(box(0.05, 0.14, 0.05, dark, 0, 0.07, 0), box(0.22, 0.012, 0.16, dark, 0, 0.006, 0)); cc.add(m);
+        this.monitors.push(tex);
       });
-      cc.add(box(0.2, 0.42, 0.42, dark, 0.65, 0.95, -0.05));
-      cc.add(box(0.4, 0.03, 0.14, dark, 0, 0.77, 0.15));
-      const pad = box(0.14, 0.04, 0.09, mat(0x3a3d44), -0.35, 0.78, 0.18); cc.add(pad);
+      cc.add(box(0.2, 0.44, 0.44, dark, 0.8, 0.96, -0.05));
+      cc.add(box(0.44, 0.02, 0.15, dark, 0, 0.77, 0.16));
+      cc.add(box(0.15, 0.04, 0.09, mat(0x3a3d44), -0.4, 0.78, 0.18));
       const chair = new THREE.Group(); chair.position.set(0, 0, 0.75); chair.add(box(0.45, 0.06, 0.45, mat(0x30343a), 0, 0.46, 0), box(0.45, 0.5, 0.06, mat(0x30343a), 0, 0.72, 0.22), box(0.05, 0.45, 0.05, dark, 0, 0.22, 0)); cc.add(chair);
-      const sign = labelSprite('Command Center', '#fff', 'rgba(42,120,214,0.92)', 0.18); sign.position.set(0, 1.55, -0.2); cc.add(sign);
+      const sign = labelSprite('Command Center', '#ffffff', 'rgba(42,120,214,0.95)', 0.13); sign.position.set(0, 1.62, -0.25); cc.add(sign);
       S.add(cc); this.register('lab', 'lab.cc', cc); this.ccObj = cc;
+      this.drawMonitors(null);
       // WLAN-Access-Point auf Stativ
       const ap = new THREE.Group(); ap.position.set(-3.4, 0, -2.45);
       ap.add(cyl(0.015, 0.015, 1.6, mat(0x555a60)).translateY(0.8));
@@ -126,21 +143,63 @@
       S.add(ap); this.register('lab', 'lab.ap', ap);
       // Deckenkameras (Referenzlokalisierung)
       const ceil = new THREE.Group();
+      this.ceilCams = [];
       [[-3.35, 2.35], [3.35, -2.35]].forEach(([x, z]) => {
         const g = new THREE.Group(); g.position.set(x, 0, z);
         g.add(cyl(0.02, 0.02, 2.6, mat(0x555a60)).translateY(1.3));
         const cam = box(0.12, 0.08, 0.08, mat(0x24272b), 0, 2.6, 0); cam.lookAt(V3(-x * 0.4, -2, -z * 0.4)); g.add(cam);
-        ceil.add(g);
+        ceil.add(g); this.ceilCams.push(V3(x * 0.98, 2.55, z * 0.98));
       });
       S.add(ceil); this.register('lab', 'lab.ceil', ceil);
       // Landeplattform Drohne
       const dp = new THREE.Group(); dp.position.set(ACS.SIMCONST.DRONE_PAD.x, 0, ACS.SIMCONST.DRONE_PAD.z);
       dp.add(box(0.4, 0.06, 0.4, mat(0x3a3d44), 0, 0.03, 0));
-      const H = canvasTex(64, 64, (c) => { c.fillStyle = '#3a3d44'; c.fillRect(0, 0, 64, 64); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(32, 32, 26, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.fillText('H', 32, 43); });
+      const H = canvasTex(256, 256, (c) => { c.fillStyle = '#3a3d44'; c.fillRect(0, 0, 256, 256); c.strokeStyle = '#fff'; c.lineWidth = 12; c.beginPath(); c.arc(128, 128, 104, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 120px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', 128, 136); });
       const hp = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), new THREE.MeshBasicMaterial({ map: H })); hp.rotation.x = -Math.PI / 2; hp.position.y = 0.062; dp.add(hp);
       S.add(dp); this.dronePad = dp;
-      // Markierungen: Ladeposition, Warteposition
       this.markers = new THREE.Group(); S.add(this.markers);
+    }
+
+    // Live-Inhalte der Command-Center-Monitore (große Schrift, gut lesbar)
+    drawMonitors(sim) {
+      if (!this.monitors) return;
+      const [m1, m2, m3] = this.monitors.map((t) => t.userData.canvas.getContext('2d'));
+      const W = 1024, H = 620, bg = '#0e1621', ink = '#e6edf5', mut = '#8ea3b8', acc = '#4ea1ff';
+      const head = (c, t) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.fillStyle = '#16263a'; c.fillRect(0, 0, W, 78); c.fillStyle = ink; c.font = 'bold 44px system-ui, sans-serif'; c.textBaseline = 'middle'; c.fillText(t, 28, 40); };
+      // 1: Lagebild
+      head(m1, 'Lagebild');
+      const SB = ACS.SANDBOX, sc = Math.min((W - 60) / 6, (H - 120) / 4), ox = W / 2, oz = 78 + (H - 78) / 2, X = (x) => ox + x * sc, Z = (z) => oz + z * sc;
+      m1.fillStyle = '#2a2418'; m1.fillRect(X(SB.x0), Z(SB.z0), 6 * sc, 4 * sc); m1.strokeStyle = '#6b5a3a'; m1.lineWidth = 4; m1.strokeRect(X(SB.x0), Z(SB.z0), 6 * sc, 4 * sc);
+      if (sim) {
+        for (const p of Object.values(sim.piles)) { const r = ACS.pileGeom(p.V).r; if (r > 0.02) { m1.fillStyle = '#8f8b85'; m1.beginPath(); m1.arc(X(p.x), Z(p.z), r * sc, 0, 7); m1.fill(); } }
+        for (const o of sim.obstacles) { m1.fillStyle = o.known ? '#c9d2dc' : '#e5534b'; if (o.type === 'circle') { m1.beginPath(); m1.arc(X(o.x), Z(o.z), Math.max(5, o.r * sc), 0, 7); m1.fill(); } else { m1.save(); m1.translate(X(o.x), Z(o.z)); m1.rotate(o.ang || 0); m1.fillRect((-o.w / 2) * sc, (-o.d / 2) * sc, o.w * sc, o.d * sc); m1.restore(); } }
+        sim.dumpers.forEach((d) => { if (d.path && !d.manual) { m1.strokeStyle = d.id === 'd1' ? '#ff9a52' : '#62a8ff'; m1.lineWidth = 5; m1.beginPath(); d.path.forEach((p, i) => (i ? m1.lineTo(X(p.x), Z(p.z)) : m1.moveTo(X(p.x), Z(p.z)))); m1.stroke(); } });
+        const v = (x, z, th, col, lab) => { m1.save(); m1.translate(X(x), Z(z)); m1.rotate(th); m1.fillStyle = col; m1.fillRect(-0.23 * sc, -0.1 * sc, 0.46 * sc, 0.2 * sc); m1.restore(); m1.fillStyle = ink; m1.font = 'bold 34px system-ui, sans-serif'; m1.fillText(lab, X(x) + 0.22 * sc, Z(z) - 0.2 * sc); };
+        v(sim.exc.x, sim.exc.z, sim.exc.th, '#f2b705', 'Bagger');
+        sim.dumpers.forEach((d) => v(d.x, d.z, d.th, d.id === 'd1' ? '#e8772e' : '#3f86c9', d.id === 'd1' ? 'D1' : 'D2'));
+        if (sim.foreign) v(sim.foreign.x, sim.foreign.z, sim.foreign.th, '#4f9a3a', 'R');
+        if (sim.drone) { m1.strokeStyle = acc; m1.lineWidth = 6; m1.beginPath(); m1.arc(X(sim.drone.x), Z(sim.drone.z), 14, 0, 7); m1.stroke(); }
+      }
+      // 2: Fahrzeuge
+      head(m2, 'Fahrzeuge');
+      if (sim) {
+        sim.vehicles.forEach((veh, i) => {
+          const y = 120 + i * 98; m2.fillStyle = i % 2 ? '#132032' : '#101b2a'; m2.fillRect(16, y - 40, W - 32, 92);
+          m2.fillStyle = ink; m2.font = 'bold 38px system-ui, sans-serif'; m2.fillText(veh.name, 34, y - 6);
+          m2.fillStyle = mut; m2.font = '32px system-ui, sans-serif'; m2.fillText((veh.manual ? 'Teleop · ' : '') + (veh.statusText || ''), 34, y + 32);
+          m2.textAlign = 'right'; m2.fillStyle = veh.id === 'veh' ? mut : veh.link ? '#4cbb6c' : '#e5534b'; m2.font = 'bold 32px system-ui, sans-serif';
+          m2.fillText(veh.id === 'veh' ? 'nicht vernetzt' : veh.link ? `● ${Math.round(veh.lat)} ms` : '● getrennt', W - 34, y - 6); m2.textAlign = 'left';
+        });
+      }
+      // 3: Mission
+      head(m3, 'Mission');
+      if (sim) {
+        const k = sim.kpis(), rows = [['Fuhren', `${k.delivered}${sim.mission.target ? ' / ' + sim.mission.target : ''}`], ['Transportiert', ACS.fmtNum(k.liters, 1) + ' l'], ['Leistung', ACS.fmtNum(k.rate, 1) + ' l/min'], ['Haufen (Rest)', ACS.fmtNum(k.pile, 1) + ' l']];
+        rows.forEach(([a, b], i) => { const y = 130 + i * 62; m3.fillStyle = mut; m3.font = '36px system-ui, sans-serif'; m3.fillText(a, 34, y); m3.fillStyle = ink; m3.font = 'bold 40px system-ui, sans-serif'; m3.textAlign = 'right'; m3.fillText(b, W - 34, y); m3.textAlign = 'left'; });
+        if (sim.estop) { m3.fillStyle = '#c62828'; m3.fillRect(16, 390, W - 32, 70); m3.fillStyle = '#fff'; m3.font = 'bold 44px system-ui, sans-serif'; m3.fillText('NOT-HALT', 34, 426); }
+        else sim.logs.slice(-4).reverse().forEach((e, i) => { m3.fillStyle = e.lvl === 'bad' ? '#ff8a80' : e.lvl === 'warn' ? '#ffcc66' : mut; m3.font = '28px system-ui, sans-serif'; const t = e.msg.length > 52 ? e.msg.slice(0, 51) + '…' : e.msg; m3.fillText(t, 34, 410 + i * 50); });
+      }
+      this.monitors.forEach((t) => (t.needsUpdate = true));
     }
 
     groundRect(cx, cz, w, d, ang, color, dashed) {
@@ -151,147 +210,224 @@
       return l;
     }
 
-    // ---- Maschinen ---------------------------------------------------------------
+    // ---- Bagger (Geometrie angelehnt an JCB JS220, 1:12) -----------------------
     buildExcavator(stage) {
-      const yel = mat(0xf2b705), dk = mat(0x2d2f33), steel = mat(0x8b9097, { metalness: 0.5, roughness: 0.4 }), orange = mat(0xff6a13, { emissive: 0x401000 });
+      const yel = mat(0xf5b400, { roughness: 0.45, metalness: 0.15 }), yel2 = mat(0xe0a200, { roughness: 0.5 });
+      const dk = mat(0x2a2c30, { roughness: 0.7 }), steel = mat(0x8b9097, { metalness: 0.6, roughness: 0.35 }), chrome = mat(0xdfe3e8, { metalness: 0.9, roughness: 0.15 });
+      const orange = mat(0xff6a13, { emissive: 0x401000 }), glass = mat(0x7fb1d6, { transparent: true, opacity: 0.45, metalness: 0.4, roughness: 0.05 });
       const root = new THREE.Group();
-      // Unterwagen
+      // Unterwagen: Kettenlaufwerk (Länge 4,45 m, Spur 2,39 m, Bodenplatten 600 mm)
       const under = new THREE.Group(); root.add(under);
-      const tracks = new THREE.Group();
+      const tracks = new THREE.Group(); this.excTracks = [];
+      const TL = 0.37, TH = 0.075, TR = TH / 2, TW = 0.05, xs = TL / 2 - TR;
+      const perim = 2 * (2 * xs) + 2 * Math.PI * TR;
       [-1, 1].forEach((sd) => {
-        const t = new THREE.Group(); t.position.z = sd * 0.115;
-        const tm = mat(0xffffff, { map: TEX.track.clone(), roughness: 0.9 }); tm.map.needsUpdate = true;
-        t.add(box(0.34, 0.07, 0.075, tm, 0, 0.035, 0));
-        [-0.17, 0.17].forEach((x) => { const c = cyl(0.035, 0.035, 0.075, dk); c.rotation.x = Math.PI / 2; c.position.set(x, 0.035, 0); t.add(c); });
-        t.add(box(0.3, 0.03, 0.05, dk, 0, 0.055, 0));
-        const mot = cyl(0.022, 0.022, 0.03, steel); mot.rotation.x = Math.PI / 2; mot.position.set(-0.17, 0.035, sd * 0.05); t.add(mot);
-        tracks.add(t);
+        const t = new THREE.Group(); t.position.z = sd * 0.1;
+        // Kettenrahmen, Turas (Antrieb hinten) und Leitrad (vorn), Laufrollen
+        t.add(box(2 * xs, 0.04, TW * 0.7, dk, 0, TR, 0));
+        t.add(zcyl(TR * 0.82, TW * 0.6, steel, -xs, TR, 0, 18), zcyl(TR * 0.8, TW * 0.6, dk, xs, TR, 0, 18));
+        for (let k = 0; k < 6; k++) t.add(zcyl(0.011, TW * 0.55, steel, -xs + 0.03 + (k * (2 * xs - 0.06)) / 5, 0.016, 0, 10));
+        t.add(zcyl(0.008, TW * 0.5, steel, -0.05, TH - 0.01, 0, 8), zcyl(0.008, TW * 0.5, steel, 0.05, TH - 0.01, 0, 8));
+        t.add(zcyl(0.022, 0.02, steel, -xs, TR, -sd * 0.03, 14)); // Fahrmotor
+        // Bodenplatten als Instanzen entlang der Kettenkontur
+        const n = Math.round(perim / 0.0125), shoes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.0105, 0.006, TW), mat(0x1c1d1f, { roughness: 0.85, metalness: 0.3 }), n);
+        shoes.castShadow = true; t.add(shoes);
+        tracks.add(t); this.excTracks.push({ shoes, n, xs, TR, TH, off: 0, last: -1 });
       });
+      this.excTracks.forEach((tr) => this.layTrack(tr));
       under.add(tracks); this.register('exc', 'exc.tracks', tracks);
-      under.add(box(0.22, 0.04, 0.16, dk, 0, 0.06, 0));
-      const ring = cyl(0.085, 0.085, 0.02, steel, 32); ring.position.y = 0.085; under.add(ring); this.register('exc', 'exc.swing', ring);
-      if (stage >= 2) { const enc = cyl(0.014, 0.014, 0.02, mat(0x3a7bd5)); enc.position.set(0.07, 0.085, 0.06); under.add(enc); this.register('exc', 'exc.enc', enc); }
-      // Oberwagen
+      under.add(box(0.14, 0.04, 0.16, dk, 0, 0.065, 0));
+      const ring = cyl(0.075, 0.075, 0.016, steel, 32); ring.position.y = 0.087; under.add(ring); this.register('exc', 'exc.swing', ring);
+      if (stage >= 2) { const enc = cyl(0.012, 0.012, 0.016, mat(0x3a7bd5)); enc.position.set(0.065, 0.087, 0.05); under.add(enc); this.register('exc', 'exc.enc', enc); }
+      // Oberwagen (Heckradius 2,85 m)
       const up = new THREE.Group(); up.position.y = 0.095; root.add(up);
-      up.add(box(0.34, 0.035, 0.25, yel, -0.02, 0.018, 0));
-      up.add(box(0.07, 0.085, 0.25, yel, -0.165, 0.075, 0));
-      // Kabine links vorn
-      const cab = new THREE.Group(); cab.position.set(0.06, 0.035, -0.07);
-      cab.add(box(0.11, 0.012, 0.1, yel, 0, 0.122, 0));
-      cab.add(box(0.105, 0.11, 0.095, mat(0x6fa3c7, { transparent: true, opacity: 0.55, metalness: 0.3, roughness: 0.15 }), 0, 0.06, 0));
-      [[-0.052, -0.046], [0.052, -0.046], [-0.052, 0.046], [0.052, 0.046]].forEach(([x, z]) => cab.add(box(0.008, 0.115, 0.008, dk, x, 0.06, z)));
+      up.add(box(0.25, 0.028, 0.224, dk, -0.005, 0.014, 0));
+      const cw = new THREE.Shape(); const R = 0.236, a0 = (152 * Math.PI) / 180, a1 = (208 * Math.PI) / 180;
+      cw.moveTo(-0.13, -0.112); for (let k = 0; k <= 16; k++) { const a = a1 - ((a1 - a0) * k) / 16; cw.lineTo(R * Math.cos(a), -R * Math.sin(a)); } cw.lineTo(-0.13, 0.112); cw.closePath();
+      const cwg = new THREE.ExtrudeGeometry(cw, { depth: 0.075, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2 }); cwg.rotateX(-Math.PI / 2);
+      const cwm = new THREE.Mesh(cwg, yel); cwm.position.y = 0.028; cwm.castShadow = true; up.add(cwm);
+      up.add(box(0.005, 0.02, 0.2, dk, -0.236, 0.05, 0)); // Heckleuchtenleiste
+      // Motorhaube mit Lüftungsgittern
+      up.add(box(0.11, 0.085, 0.222, yel, -0.075, 0.07, 0));
+      for (let k = 0; k < 5; k++) up.add(box(0.07, 0.003, 0.012, dk, -0.075, 0.114, -0.08 + k * 0.012));
+      up.add(cyl(0.006, 0.006, 0.05, dk).translateX(-0.06).translateY(0.135).translateZ(0.07)); // Auspuff
+      // Tankblock rechts vorn, Werkzeugkasten
+      up.add(box(0.13, 0.085, 0.074, yel, 0.055, 0.07, 0.074));
+      up.add(box(0.05, 0.04, 0.074, yel2, 0.13, 0.048, 0.074));
+      // Geländer rechts
+      [0.0, 0.1].forEach((x) => up.add(cyl(0.002, 0.002, 0.035, dk).translateX(x).translateY(0.13).translateZ(0.108)));
+      up.add(box(0.11, 0.003, 0.003, dk, 0.05, 0.147, 0.108));
+      // Kabine links vorn (Kabinenhöhe ~3,0 m über Grund)
+      const cab = new THREE.Group(); cab.position.set(0.058, 0.028, -0.076);
+      cab.add(box(0.12, 0.006, 0.074, dk, 0, 0.004, 0));
+      cab.add(box(0.114, 0.112, 0.068, glass, 0, 0.064, 0));
+      [[-0.057, -0.034], [0.057, -0.034], [-0.057, 0.034], [0.057, 0.034]].forEach(([x, z]) => cab.add(box(0.007, 0.118, 0.007, dk, x, 0.064, z)));
+      cab.add(box(0.12, 0.008, 0.074, dk, 0, 0.124, 0), box(0.11, 0.004, 0.064, yel, -0.003, 0.13, 0));
+      cab.add(box(0.012, 0.03, 0.05, dk, -0.03, 0.03, 0)); // Fahrersitz
+      cab.add(box(0.003, 0.004, 0.02, steel, 0.02, 0.06, -0.035)); // Türgriff
       up.add(cab);
-      // Hydraulik: Tank, Pumpe, Ventilblock
+      // Hydraulik: Pumpe, Ventilblock mit Schläuchen
       const hyd = new THREE.Group();
-      hyd.add(box(0.08, 0.06, 0.075, mat(0x5b6168), -0.08, 0.065, 0.075));
-      const pump = cyl(0.018, 0.018, 0.05, steel); pump.rotation.z = Math.PI / 2; pump.position.set(-0.02, 0.05, 0.08); hyd.add(pump);
-      hyd.add(box(0.05, 0.03, 0.06, mat(0xb8bcc2, { metalness: 0.6, roughness: 0.3 }), 0.03, 0.05, 0.075));
-      [0.012, 0.024, 0.036, 0.048].forEach((x, i) => { const p = cyl(0.004, 0.004, 0.012, mat(i % 2 ? 0x2a6bd1 : 0xd23b2a)); p.position.set(0.006 + x, 0.07, 0.075); hyd.add(p); });
-      const hose = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(0.05, 0.06, 0.06), V3(0.08, 0.07, 0.02), V3(0.09, 0.06, 0)]), 12, 0.004, 6), dk); hyd.add(hose);
+      const pump = zcyl(0.014, 0.04, steel, -0.01, 0.126, 0.06, 14); pump.rotation.set(0, 0, Math.PI / 2); hyd.add(pump);
+      hyd.add(box(0.045, 0.02, 0.04, mat(0xb8bcc2, { metalness: 0.6, roughness: 0.3 }), 0.06, 0.124, 0.07));
+      [0.045, 0.055, 0.065, 0.075].forEach((x, i) => { const p = cyl(0.0035, 0.0035, 0.01, mat(i % 2 ? 0x2a6bd1 : 0xd23b2a)); p.position.set(x, 0.138, 0.07); hyd.add(p); });
       up.add(hyd); this.register('exc', 'exc.hyd', hyd);
-      // Elektronik
-      const jet = new THREE.Group(); jet.position.set(-0.11, 0.035, -0.07);
-      jet.add(box(0.07, 0.018, 0.06, mat(0x1d1f22), 0, 0.009, 0));
-      for (let i = 0; i < 7; i++) jet.add(box(0.05, 0.012, 0.003, mat(0x9aa0a6, { metalness: 0.7 }), 0, 0.024, -0.024 + i * 0.008));
-      jet.add(box(0.072, 0.003, 0.062, mat(0x76b900), 0, 0.001, 0));
+      // Elektronik auf der Motorhaube
+      const jet = new THREE.Group(); jet.position.set(-0.07, 0.1135, -0.03);
+      jet.add(box(0.06, 0.016, 0.05, mat(0x1d1f22), 0, 0.008, 0)); for (let i = 0; i < 6; i++) jet.add(box(0.045, 0.01, 0.003, mat(0x9aa0a6, { metalness: 0.7 }), 0, 0.021, -0.019 + i * 0.0076)); jet.add(box(0.062, 0.003, 0.052, mat(0x76b900), 0, 0.001, 0));
       up.add(jet); this.register('exc', 'exc.jetson', jet);
-      const mcu = box(0.045, 0.008, 0.035, mat(0x1f5fbf), -0.165, 0.123, 0.07); up.add(mcu); this.register('exc', 'exc.mcu', mcu);
-      up.add(box(0.06, 0.03, 0.04, mat(0x2f6fdb), -0.165, 0.133, -0.06));
-      const wifi = new THREE.Group(); wifi.add(cyl(0.003, 0.003, 0.09, dk).translateY(0.045)); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), dk); ball.position.y = 0.09; wifi.add(ball); wifi.position.set(-0.19, 0.12, -0.1); up.add(wifi); this.register('exc', 'exc.wifi', wifi);
+      const mcu = box(0.035, 0.007, 0.028, mat(0x1f5fbf), -0.12, 0.117, -0.06); up.add(mcu); this.register('exc', 'exc.mcu', mcu);
+      up.add(box(0.04, 0.025, 0.035, mat(0x2f6fdb), -0.12, 0.126, 0.02));
+      const wifi = new THREE.Group(); wifi.add(cyl(0.0025, 0.0025, 0.08, dk).translateY(0.04)); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), dk); ball.position.y = 0.08; wifi.add(ball); wifi.position.set(-0.2, 0.103, -0.07); up.add(wifi); this.register('exc', 'exc.wifi', wifi);
       if (stage >= 3) {
-        const lid = new THREE.Group(); lid.position.set(0.05, 0.2, -0.07); lid.add(cyl(0.024, 0.024, 0.03, mat(0x222428))); lid.add(cyl(0.025, 0.025, 0.008, mat(0x3fa7d6, { emissive: 0x0b3346 })).translateY(0.004)); up.add(lid); this.register('exc', 'exc.lidar', lid);
-        const cam = new THREE.Group(); cam.position.set(0.11, 0.18, -0.07); cam.add(box(0.022, 0.02, 0.075, mat(0x2b2b2b))); [-0.025, 0.025].forEach((z) => { const l = cyl(0.007, 0.007, 0.006, mat(0x0d3b66, { metalness: 0.6 })); l.rotation.z = Math.PI / 2; l.position.set(0.012, 0, z); cam.add(l); }); up.add(cam); this.register('exc', 'exc.cam', cam);
+        const lid = new THREE.Group(); lid.position.set(0.04, 0.178, -0.076); lid.add(cyl(0.02, 0.02, 0.026, mat(0x222428))); lid.add(cyl(0.021, 0.021, 0.006, mat(0x3fa7d6, { emissive: 0x0b3346 })).translateY(0.004)); up.add(lid); this.register('exc', 'exc.lidar', lid);
+        const cam = new THREE.Group(); cam.position.set(0.105, 0.17, -0.076); cam.add(box(0.02, 0.018, 0.064, mat(0x2b2b2b))); [-0.022, 0.022].forEach((z) => { const l = cyl(0.006, 0.006, 0.006, mat(0x0d3b66, { metalness: 0.6 })); l.rotation.z = Math.PI / 2; l.position.set(0.011, 0, z); cam.add(l); }); up.add(cam); this.register('exc', 'exc.cam', cam);
         this.excCamMount = cam;
       } else this.excCamMount = cab;
-      const imu = (parent, x, y, z) => { const b = box(0.026, 0.012, 0.022, orange, x, y, z); parent.add(b); this.register('exc', 'exc.imu', b); return b; };
-      // Ausleger, Stiel, Löffel
+      const imu = (parent, x, y, z) => { const b = box(0.022, 0.01, 0.018, orange, x, y, z); parent.add(b); this.register('exc', 'exc.imu', b); return b; };
+      // Auslegerfuß
+      up.add(box(0.05, 0.05, 0.06, dk, G.OFF - 0.005, G.H0 - 0.095 - 0.02, 0));
+      // Ausleger (Monoblock, gekröpft; Länge 5,70 m)
       const boom = new THREE.Group(); boom.position.set(G.OFF, G.H0 - 0.095, 0); up.add(boom);
-      const bshape = new THREE.Shape(); bshape.moveTo(0, -0.02); bshape.lineTo(0.2, -0.022); bshape.lineTo(G.L1 + 0.012, -0.012); bshape.lineTo(G.L1 + 0.012, 0.014); bshape.lineTo(0.2, 0.032); bshape.lineTo(0, 0.02); bshape.lineTo(-0.015, 0); bshape.closePath();
-      const bgeo = new THREE.ExtrudeGeometry(bshape, { depth: 0.04, bevelEnabled: false }); bgeo.translate(0, 0, -0.02);
-      const bm = new THREE.Mesh(bgeo, yel); bm.castShadow = true; boom.add(bm);
-      const stick = new THREE.Group(); stick.position.set(G.L1, 0, 0); boom.add(stick);
-      const sshape = new THREE.Shape(); sshape.moveTo(-0.055, 0.02); sshape.lineTo(G.L2, 0.01); sshape.lineTo(G.L2, -0.012); sshape.lineTo(-0.02, -0.016); sshape.lineTo(-0.055, 0.0); sshape.closePath();
-      const sgeo = new THREE.ExtrudeGeometry(sshape, { depth: 0.032, bevelEnabled: false }); sgeo.translate(0, 0, -0.016);
-      const sm = new THREE.Mesh(sgeo, yel); sm.castShadow = true; stick.add(sm);
-      const bucket = new THREE.Group(); bucket.position.set(G.L2, 0, 0); stick.add(bucket);
-      const pshape = new THREE.Shape(); pshape.moveTo(0, 0); pshape.quadraticCurveTo(0.0, 0.06, 0.05, 0.066); pshape.quadraticCurveTo(0.1, 0.06, G.L3, 0); pshape.lineTo(G.L3 - 0.01, 0.004); pshape.quadraticCurveTo(0.09, 0.05, 0.05, 0.056); pshape.quadraticCurveTo(0.01, 0.05, 0.008, 0.002); pshape.closePath();
-      const pgeo = new THREE.ExtrudeGeometry(pshape, { depth: 0.085, bevelEnabled: false }); pgeo.translate(0, 0, -0.0425);
-      const bkm = new THREE.Mesh(pgeo, dk); bkm.castShadow = true; bucket.add(bkm);
-      [-0.0425, 0.0405].forEach((z) => { const sp = new THREE.Mesh(new THREE.ShapeGeometry(pshape.clone ? (() => { const s2 = new THREE.Shape(); s2.moveTo(0, 0); s2.quadraticCurveTo(0.0, 0.06, 0.05, 0.066); s2.quadraticCurveTo(0.1, 0.06, G.L3, 0); s2.closePath(); return s2; })() : pshape), dk); sp.position.z = z; sp.material = dk; bucket.add(sp); });
-      [-0.03, -0.01, 0.01, 0.03].forEach((z) => bucket.add(box(0.014, 0.006, 0.008, steel, G.L3 + 0.004, 0.0, z)));
-      const fill = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), mat(0x8d8a84, { map: TEX.gravel, roughness: 1 })); fill.scale.set(1, 0.6, 0.9); fill.position.set(0.05, 0.035, 0); bucket.add(fill);
-      if (stage >= 2) { imu(up, 0.0, 0.042, 0.03); imu(boom, 0.12, 0.012, 0.026); imu(stick, 0.05, 0.004, 0.022); imu(bucket, 0.015, 0.05, 0.045); }
-      // Anker der Zylinder
-      const anc = (parent, x, y) => { const o = new THREE.Object3D(); o.position.set(x, y, 0); parent.add(o); return o; };
-      const cylMat = yel, rodMat = mat(0xd9dde2, { metalness: 0.85, roughness: 0.2 });
+      const L1 = G.L1;
+      boom.add(profile([[-0.022, 0.0], [-0.012, 0.022], [0.12, 0.052], [0.245, 0.078], [0.32, 0.064], [L1 + 0.012, 0.02], [L1 + 0.016, -0.006], [L1 - 0.01, -0.02], [0.33, 0.022], [0.25, 0.034], [0.12, -0.004], [0.0, -0.025]], 0.042, yel));
+      boom.add(zcyl(0.012, 0.06, steel, 0, 0, 0, 14), zcyl(0.011, 0.05, steel, L1, 0, 0, 14));
+      const hose = (pts, parent, z) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => V3(x, y, z))); const m = new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.0028, 6), dk); parent.add(m); };
+      hose([[0.02, 0.03], [0.13, 0.064], [0.245, 0.09], [0.3, 0.085]], boom, 0.013); hose([[0.02, 0.03], [0.13, 0.064], [0.245, 0.09], [0.3, 0.085]], boom, -0.013);
+      // Stiel (2,90 m) mit Hebel für den Stielzylinder
+      const L2 = G.L2;
+      const stick = new THREE.Group(); stick.position.set(L1, 0, 0); boom.add(stick);
+      stick.add(profile([[-0.072, 0.058], [-0.05, 0.068], [-0.02, 0.036], [0.1, 0.024], [L2 + 0.008, 0.013], [L2 + 0.012, -0.004], [L2 - 0.004, -0.013], [0.1, -0.02], [-0.02, -0.022], [-0.05, -0.006]], 0.034, yel));
+      stick.add(zcyl(0.009, 0.05, steel, L2, 0, 0, 12), zcyl(0.008, 0.044, steel, -0.066, 0.06, 0, 12));
+      hose([[0.0, 0.032], [0.12, 0.026], [0.2, 0.02]], stick, 0.012); hose([[0.0, 0.032], [0.12, 0.026], [0.2, 0.02]], stick, -0.012);
+      // Löffel (Radius 1,50 m), Ohren, Zähne
+      const L3 = G.L3, bucket = new THREE.Group(); bucket.position.set(L2, 0, 0); stick.add(bucket);
+      const bk = mat(0x2d2f33, { roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide });
+      const outer = [], inner = [];
+      for (let k = 0; k <= 20; k++) { const t = k / 20; const x = L3 * t, y = Math.sin(Math.PI * Math.pow(t, 0.8)) * 0.074 + (1 - t) * 0.012; outer.push([x, y]); inner.push([x * 0.96 + 0.006, Math.max(0.0, y - 0.006)]); }
+      const shell = profile([...outer, ...inner.reverse()], 0.084, bk); bucket.add(shell);
+      [-0.0425, 0.0425].forEach((z) => { const sp = profile([[0, 0], ...outer.slice(1), [L3 * 0.8, 0.0]], 0.003, bk); sp.position.z = z; bucket.add(sp); });
+      [-0.03, -0.01, 0.01, 0.03].forEach((z) => { const t = box(0.016, 0.007, 0.009, steel, L3 + 0.006, 0.002, z); bucket.add(t); });
+      [-0.016, 0.016].forEach((z) => bucket.add(box(0.03, 0.045, 0.006, bk, 0.012, 0.03, z))); // Ohren
+      const fill = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), mat(0x8d8a84, { map: TEX.gravel, roughness: 1 })); fill.scale.set(1, 0.55, 0.85); fill.position.set(0.062, 0.03, 0); bucket.add(fill);
+      // Löffelumlenkung: Schwinge (an Stiel) und Lasche (zum Löffel)
+      const linkS = { x: L2 - 0.04, y: 0.012 }, linkC = { x: 0.015, y: 0.05 }, linkR = 0.05;
+      const rockers = [-0.022, 0.022].map((z) => { const m = linkBox(0.008, 0.005, dk); m.position.z = z; stick.add(m); return m; });
+      const hlink = linkBox(0.01, 0.026, dk); stick.add(hlink);
+      const jPin = zcyl(0.006, 0.05, steel, 0, 0, 0, 10); stick.add(jPin);
+      stick.add(zcyl(0.006, 0.05, steel, linkS.x, linkS.y, 0, 10));
+      const jAnchor = new THREE.Object3D(); stick.add(jAnchor);
+      if (stage >= 2) { imu(up, 0.0, 0.03, -0.025); imu(boom, 0.13, 0.05, 0.024); imu(stick, 0.06, 0.005, 0.02); }
+      if (stage >= 2) { const bi = box(0.018, 0.008, 0.012, orange, 0, 0, 0); stick.add(bi); this.register('exc', 'exc.imu', bi); this.excImuLink = bi; }
+      // Zylinder (Rohr fester Länge + Kolbenstange)
+      const anc = (parent, x, y, z = 0) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
       const cyls = new THREE.Group();
-      const mk = (A, B, r) => { const barrel = cyl(r, r, 1, cylMat, 12), rod = cyl(r * 0.55, r * 0.55, 1, rodMat, 10); cyls.add(barrel, rod); return { A, B, barrel, rod }; };
+      const mk = (A, B, r, barrelLen) => { const barrel = cyl(r, r, 1, yel, 14), rod = cyl(r * 0.55, r * 0.55, 1, chrome, 10); cyls.add(barrel, rod); return { A, B, barrel, rod, barrelLen }; };
       this.excCyl = [
-        mk(anc(up, 0.115, 0.03), anc(boom, 0.17, -0.022), 0.011),
-        mk(anc(boom, 0.2, 0.03), anc(stick, -0.052, 0.018), 0.01),
-        mk(anc(stick, 0.03, 0.02), anc(bucket, 0.005, 0.045), 0.008),
+        mk(anc(up, 0.125, 0.018, 0.031), anc(boom, 0.17, 0.002, 0.031), 0.0095, 0.085),
+        mk(anc(up, 0.125, 0.018, -0.031), anc(boom, 0.17, 0.002, -0.031), 0.0095, 0.085),
+        mk(anc(boom, 0.24, 0.085), anc(stick, -0.066, 0.06), 0.01, 0.17),
+        mk(anc(stick, 0.03, 0.032), jAnchor, 0.0085, 0.12),
       ];
       this.dyn.add(cyls); this.register('exc', 'exc.cyl', cyls);
       this.dyn.add(root);
-      this.exc3 = { root, up, boom, stick, bucket, fill };
+      this.exc3 = { root, up, boom, stick, bucket, fill, rockers, hlink, jPin, jAnchor, linkS, linkC, linkR };
+    }
+    // Kettenglieder entlang der Kontur verteilen (Versatz = Kettenweg)
+    layTrack(tr) {
+      const { shoes, n, xs, TR, TH } = tr, straight = 2 * xs, half = Math.PI * TR, P = 2 * straight + 2 * half;
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), ax = V3(0, 0, 1);
+      for (let i = 0; i < n; i++) {
+        let s = ((((i / n) * P + tr.off) % P) + P) % P, x, y, a;
+        if (s < straight) { x = xs - s; y = TH; a = 0; }
+        else if ((s -= straight) < half) { const t = s / TR; x = -xs - TR * Math.sin(t); y = TR + TR * Math.cos(t); a = t; }
+        else if ((s -= half) < straight) { x = -xs + s; y = 0; a = Math.PI; }
+        else { s -= straight; const t = s / TR; x = xs + TR * Math.sin(t); y = TR - TR * Math.cos(t); a = Math.PI + t; }
+        q.setFromAxisAngle(ax, a); m.compose(V3(x, y + (a === 0 ? 0.002 : a === Math.PI ? -0.002 : 0), 0), q, V3(1, 1, 1)); shoes.setMatrixAt(i, m);
+      }
+      shoes.instanceMatrix.needsUpdate = true;
     }
 
+    // ---- Dumper (Knicklenker angelehnt an Wacker Neuson DV90, 1:12) ---------------
     buildDumper(id, color, stage) {
-      const body = mat(color), dk = mat(0x2d2f33), steel = mat(0x8b9097, { metalness: 0.5, roughness: 0.4 }), orange = mat(0xff6a13, { emissive: 0x401000 });
+      const body = mat(color, { roughness: 0.45, metalness: 0.12 }), dk = mat(0x2a2c30, { roughness: 0.7 }), steel = mat(0x8b9097, { metalness: 0.6, roughness: 0.35 });
+      const chrome = mat(0xdfe3e8, { metalness: 0.9, roughness: 0.15 }), orange = mat(0xff6a13, { emissive: 0x401000 }), glass = mat(0x7fb1d6, { transparent: true, opacity: 0.45, metalness: 0.4, roughness: 0.05 });
+      const tyre = mat(0x1b1c1e, { roughness: 0.95 });
       const root = new THREE.Group();
-      root.add(box(0.2, 0.05, 0.16, body, -0.1, 0.085, 0));
-      root.add(box(0.22, 0.035, 0.14, body, 0.13, 0.075, 0));
-      const joint = cyl(0.02, 0.02, 0.06, steel); joint.position.set(0.0, 0.085, 0); root.add(joint);
-      // Räder
-      const drive = new THREE.Group(), wheels = [], steerG = [];
-      [[0.13, 1], [-0.12, 0]].forEach(([x, front]) => [-1, 1].forEach((sd) => {
-        const g = new THREE.Group(); g.position.set(x, 0.05, sd * 0.1);
-        const w = cyl(0.05, 0.05, 0.045, mat(0x1e1f21, { roughness: 0.95 }), 18); w.rotation.x = Math.PI / 2; g.add(w);
-        const hub = cyl(0.02, 0.02, 0.047, mat(color)); hub.rotation.x = Math.PI / 2; g.add(hub);
-        drive.add(g); wheels.push(w); if (front) steerG.push(g);
-      }));
-      root.add(drive); this.register(id, 'dmp.drive', drive);
-      // Frontkippmulde, Drehpunkt vorn unten
-      const skip = new THREE.Group(); skip.position.set(0.255, 0.095, 0); root.add(skip);
-      const sk = mat(color, { side: THREE.DoubleSide });
-      const prof = new THREE.Shape(); prof.moveTo(-0.18, 0); prof.lineTo(-0.035, 0); prof.lineTo(0.03, 0.105); prof.lineTo(-0.18, 0.105); prof.closePath();
-      [-0.085, 0.079].forEach((z) => { const g = new THREE.ExtrudeGeometry(prof, { depth: 0.006, bevelEnabled: false }); const m = new THREE.Mesh(g, sk); m.position.z = z; m.castShadow = true; skip.add(m); });
-      skip.add(box(0.15, 0.006, 0.17, sk, -0.108, 0.003, 0));
-      skip.add(box(0.006, 0.105, 0.17, sk, -0.18, 0.0525, 0));
-      const fp = box(0.124, 0.006, 0.17, sk, -0.002, 0.0525, 0); fp.rotation.z = Math.atan2(0.105, 0.065); skip.add(fp);
-      const load = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), mat(0x8d8a84, { map: TEX.gravel, roughness: 1 })); load.scale.set(1, 0.5, 0.95); load.position.set(-0.1, 0.03, 0); skip.add(load);
-      // Kippzylinder
-      const kcyl = new THREE.Group(); const kb = cyl(0.009, 0.009, 1, body, 10), kr = cyl(0.005, 0.005, 1, mat(0xd9dde2, { metalness: 0.85, roughness: 0.2 }), 8); kcyl.add(kb, kr); this.dyn.add(kcyl);
-      const kA = new THREE.Object3D(); kA.position.set(0.05, 0.08, 0); root.add(kA);
-      const kB = new THREE.Object3D(); kB.position.set(-0.13, 0.0, 0); skip.add(kB);
-      this.register(id, 'dmp.hyd', kcyl);
-      // Überrollbügel mit Sensorik
-      const rops = new THREE.Group(); rops.position.set(-0.05, 0.11, 0);
-      [-0.07, 0.07].forEach((z) => rops.add(box(0.012, 0.15, 0.012, dk, 0, 0.075, z)));
-      rops.add(box(0.03, 0.012, 0.16, dk, 0, 0.15, 0));
-      root.add(rops);
-      const jet = new THREE.Group(); jet.position.set(-0.14, 0.11, 0);
-      jet.add(box(0.07, 0.018, 0.06, mat(0x1d1f22), 0, 0.009, 0)); for (let i = 0; i < 7; i++) jet.add(box(0.05, 0.012, 0.003, mat(0x9aa0a6, { metalness: 0.7 }), 0, 0.024, -0.024 + i * 0.008)); jet.add(box(0.072, 0.003, 0.062, mat(0x76b900), 0, 0.001, 0));
-      root.add(jet); this.register(id, 'dmp.jetson', jet);
-      root.add(box(0.05, 0.03, 0.05, mat(0x2f6fdb), -0.17, 0.125, 0.0));
-      const wifi = new THREE.Group(); wifi.add(cyl(0.003, 0.003, 0.08, dk).translateY(0.04)); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), dk); ball.position.y = 0.08; wifi.add(ball); wifi.position.set(-0.05, 0.27, 0.07); root.add(wifi); this.register(id, 'dmp.wifi', wifi);
-      const num = labelSprite(id === 'd1' ? '1' : '2', '#fff', 'rgba(20,20,20,0.85)', 0.07); num.position.set(-0.05, 0.31, -0.02); root.add(num);
+      const front = new THREE.Group(), rear = new THREE.Group(); root.add(front, rear);
+      // Knickgelenk
+      root.add(zcyl(0.012, 0.03, steel, 0, 0.075, 0, 12)); const kj = cyl(0.01, 0.01, 0.07, steel, 12); kj.position.set(0, 0.075, 0); root.add(kj);
+      // Räder (Ø ~1,1 m)
+      const wheels = [], drive = new THREE.Group();
+      const wheel = (parent, x, sd) => {
+        const g = new THREE.Group(); g.position.set(x, 0.048, sd * 0.077);
+        const w = zcyl(0.048, 0.036, tyre, 0, 0, 0, 22); g.add(w);
+        for (let k = 0; k < 14; k++) { const lug = box(0.006, 0.03, 0.01, tyre, 0, 0, 0); const a = (k / 14) * Math.PI * 2; lug.position.set(0.048 * Math.cos(a), 0, 0.048 * Math.sin(a)); lug.rotation.y = -a; w.add(lug); }
+        g.add(zcyl(0.026, 0.038, mat(0xc9ccd0, { metalness: 0.5 }), 0, 0, sd * 0.001, 16));
+        parent.add(g); wheels.push(w); return g;
+      };
+      // Vorderwagen: Fahrgestell, Motorhaube, Kabine (Dual-View-Kabine)
+      front.add(box(0.2, 0.034, 0.12, dk, 0.11, 0.066, 0));
+      front.add(profile([[0.07, 0.0], [0.07, 0.07], [0.2, 0.066], [0.232, 0.04], [0.232, 0.0]], 0.15, body).translateY(0.08));
+      for (let k = 0; k < 4; k++) front.add(box(0.004, 0.005, 0.12, dk, 0.233, 0.09 + k * 0.01, 0)); // Kühlergrill
+      front.add(box(0.012, 0.022, 0.18, dk, 0.236, 0.058, 0)); // Stoßfänger
+      [-1, 1].forEach((sd) => { front.add(box(0.008, 0.012, 0.025, mat(0xfff3c4, { emissive: 0x665c33 }), 0.237, 0.118, sd * 0.05)); }); // Scheinwerfer
+      const cab = new THREE.Group(); cab.position.set(0.035, 0.08, 0);
+      cab.add(box(0.075, 0.006, 0.14, dk, 0, 0.003, 0), box(0.07, 0.15, 0.13, glass, 0, 0.081, 0));
+      [[-0.035, -0.066], [0.035, -0.066], [-0.035, 0.066], [0.035, 0.066]].forEach(([x, z]) => cab.add(box(0.007, 0.158, 0.007, dk, x, 0.081, z)));
+      cab.add(box(0.084, 0.01, 0.148, dk, 0, 0.162, 0), box(0.076, 0.004, 0.14, body, 0, 0.169, 0));
+      cab.add(box(0.03, 0.03, 0.045, dk, -0.008, 0.035, 0)); // Drehsitz
+      front.add(cab);
+      wheel(front, 0.125, -1); wheel(front, 0.125, 1);
+      [-1, 1].forEach((sd) => front.add(box(0.06, 0.006, 0.04, dk, 0.125, 0.1, sd * 0.077))); // Kotflügel
+      // Hinterwagen mit Mulde (Rückwärtskippen)
+      rear.add(box(0.22, 0.034, 0.12, dk, -0.115, 0.066, 0));
+      wheel(rear, -0.125, -1); wheel(rear, -0.125, 1);
+      const skip = new THREE.Group(); skip.position.set(-0.215, 0.1, 0); rear.add(skip);
+      const sk = mat(color, { roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide });
+      const prof = [[-0.012, 0.0], [0.198, 0.0], [0.214, 0.112], [0.02, 0.1], [-0.03, 0.055]];
+      [-0.094, 0.094].forEach((z) => { const p = profile(prof, 0.004, sk); p.position.z = z; skip.add(p); });
+      skip.add(box(0.21, 0.005, 0.19, sk, 0.093, 0.0025, 0));
+      const fw = box(0.006, 0.115, 0.19, sk, 0.206, 0.056, 0); fw.rotation.z = -0.14; skip.add(fw);
+      skip.add(box(0.03, 0.006, 0.196, sk, 0.226, 0.118, 0)); // Kabinenschutz-Kante
+      const rl = box(0.06, 0.005, 0.19, sk, -0.008, 0.028, 0); rl.rotation.z = -0.75; skip.add(rl); // Heckauslauf
+      [0.05, 0.12].forEach((x) => skip.add(box(0.006, 0.012, 0.192, sk, x, -0.006, 0))); // Querträger
+      const load = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), mat(0x8d8a84, { map: TEX.gravel, roughness: 1 })); load.scale.set(1.15, 0.45, 1.05); load.position.set(0.1, 0.03, 0); skip.add(load);
+      // Kippzylinder, Lenkzylinder
+      const cylG = new THREE.Group(); this.dyn.add(cylG);
+      const mkc = (A, B, r, bl, m = body) => { const b = cyl(r, r, 1, m, 10), rd = cyl(r * 0.55, r * 0.55, 1, chrome, 8); cylG.add(b, rd); return { A, B, barrel: b, rod: rd, barrelLen: bl }; };
+      const anc = (parent, x, y, z = 0) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
+      const tipCyl = [-0.035, 0.035].map((z) => mkc(anc(rear, -0.03, 0.07, z), anc(skip, 0.16, 0.0, z), 0.007, 0.05));
+      const steerG = new THREE.Group(); this.dyn.add(steerG);
+      const steerCyl = [-0.05, 0.05].map((z) => { const b = cyl(0.006, 0.006, 1, dk, 8), rd = cyl(0.0035, 0.0035, 1, chrome, 8); steerG.add(b, rd); return { A: anc(front, 0.05, 0.075, z), B: anc(rear, -0.05, 0.075, z), barrel: b, rod: rd, barrelLen: 0.05 }; });
+      this.register(id, 'dmp.hyd', cylG);
+      drive.add(steerG); this.dyn.add(drive);
+      this.register(id, 'dmp.drive', drive);
+      wheels.forEach((w) => this.register(id, 'dmp.drive', w));
+      // Elektronik und Sensorik
+      const jet = new THREE.Group(); jet.position.set(0.16, 0.148, 0);
+      jet.add(box(0.055, 0.015, 0.045, mat(0x1d1f22), 0, 0.0075, 0)); for (let i = 0; i < 5; i++) jet.add(box(0.04, 0.009, 0.003, mat(0x9aa0a6, { metalness: 0.7 }), 0, 0.019, -0.016 + i * 0.008)); jet.add(box(0.057, 0.003, 0.047, mat(0x76b900), 0, 0.001, 0));
+      front.add(jet); this.register(id, 'dmp.jetson', jet);
+      front.add(box(0.035, 0.02, 0.03, mat(0x2f6fdb), 0.2, 0.156, 0.045));
+      const wifi = new THREE.Group(); wifi.add(cyl(0.0025, 0.0025, 0.06, dk).translateY(0.03)); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 10, 8), dk); ball.position.y = 0.06; wifi.add(ball); wifi.position.set(0.015, 0.252, 0.055); front.add(wifi); this.register(id, 'dmp.wifi', wifi);
+      const num = labelSprite(id === 'd1' ? '1' : '2', '#fff', 'rgba(20,20,20,0.88)', 0.05); num.position.set(0.035, 0.29, -0.03); front.add(num);
+      let camMount = cab;
       if (stage >= 2 || id === 'd2') {
-        const imu = box(0.026, 0.012, 0.022, orange, -0.06, 0.116, 0.05); root.add(imu); this.register(id, 'dmp.imu', imu);
-        const uss = new THREE.Group();
-        ACS.USS_MOUNT.forEach((m) => { const u = cyl(0.009, 0.009, 0.012, mat(0x9aa3ad, { metalness: 0.4 }), 10); u.rotation.z = Math.PI / 2; const g = new THREE.Group(); g.position.set(m.x, 0.065, m.z); g.rotation.y = -m.a; u.position.x = 0.004; g.add(u); uss.add(g); });
-        uss.add(box(0.03, 0.02, 0.2, dk, 0.245, 0.065, 0)); uss.add(box(0.02, 0.02, 0.16, dk, -0.205, 0.065, 0));
-        root.add(uss); this.register(id, 'dmp.uss', uss);
-        const enc = new THREE.Group(); [-1, 1].forEach((sd) => { const e = cyl(0.016, 0.016, 0.008, mat(0x3a7bd5)); e.rotation.x = Math.PI / 2; e.position.set(-0.12, 0.05, sd * 0.128); enc.add(e); }); root.add(enc); this.register(id, 'dmp.enc', enc);
+        const imuB = box(0.022, 0.01, 0.018, orange, 0.1, 0.088, -0.045); front.add(imuB); this.register(id, 'dmp.imu', imuB);
+        // Ultraschallsensoren an Vorder- bzw. Hinterwagen
+        const ussF = new THREE.Group(), ussR = new THREE.Group();
+        ACS.USS_MOUNT.forEach((m) => { const u = zcyl(0.0085, 0.012, mat(0x9aa3ad, { metalness: 0.4 }), 0, 0, 0, 10); u.rotation.set(0, 0, Math.PI / 2); const g = new THREE.Group(); g.position.set(m.x, 0.06, m.z); g.rotation.y = -m.a; u.position.x = 0.005; g.add(u); (m.x > 0 ? ussF : ussR).add(g); });
+        front.add(ussF); rear.add(ussR); this.register(id, 'dmp.uss', ussF); this.register(id, 'dmp.uss', ussR);
+        rear.add(box(0.012, 0.018, 0.16, dk, -0.236, 0.06, 0));
+        const enc = new THREE.Group(); [-1, 1].forEach((sd) => enc.add(zcyl(0.014, 0.008, mat(0x3a7bd5), -0.125, 0.048, sd * 0.1, 12))); rear.add(enc); this.register(id, 'dmp.enc', enc);
       }
-      let camMount = rops;
       if (stage >= 3) {
-        const lid = new THREE.Group(); lid.position.set(-0.05, 0.285, 0); lid.add(cyl(0.022, 0.022, 0.028, mat(0x222428))); lid.add(cyl(0.023, 0.023, 0.007, mat(0x3fa7d6, { emissive: 0x0b3346 })).translateY(0.004)); root.add(lid); this.register(id, 'dmp.lidar', lid);
-        const cam = new THREE.Group(); cam.position.set(-0.03, 0.255, 0); cam.add(box(0.018, 0.018, 0.03, mat(0x2b2b2b))); const l = cyl(0.006, 0.006, 0.006, mat(0x0d3b66, { metalness: 0.6 })); l.rotation.z = Math.PI / 2; l.position.x = 0.01; cam.add(l); root.add(cam); this.register(id, 'dmp.cam', cam);
+        const lid = new THREE.Group(); lid.position.set(0.035, 0.268, 0); lid.add(cyl(0.019, 0.019, 0.024, mat(0x222428))); lid.add(cyl(0.02, 0.02, 0.006, mat(0x3fa7d6, { emissive: 0x0b3346 })).translateY(0.003)); front.add(lid); this.register(id, 'dmp.lidar', lid);
+        const cam = new THREE.Group(); cam.position.set(0.077, 0.24, 0); cam.add(box(0.016, 0.016, 0.028, mat(0x2b2b2b))); const l = cyl(0.0055, 0.0055, 0.006, mat(0x0d3b66, { metalness: 0.6 })); l.rotation.z = Math.PI / 2; l.position.x = 0.009; cam.add(l); front.add(cam); this.register(id, 'dmp.cam', cam);
         camMount = cam;
       }
       this.dyn.add(root);
-      return { root, wheels, steerG, skip, load, kcyl, kA, kB, kb, kr, camMount };
+      return { root, front, rear, wheels, skip, load, cyls: [...tipCyl, ...steerCyl], camMount };
     }
 
     buildForeign() {
@@ -303,7 +439,7 @@
       [-0.06, 0.06].forEach((z) => root.add(box(0.14, 0.02, 0.015, g, 0.22, 0.09, z)));
       root.add(box(0.05, 0.06, 0.2, dk, 0.31, 0.06, 0));
       const wheels = [];
-      [[0.12], [-0.12]].forEach(([x]) => [-1, 1].forEach((sd) => { const w = cyl(0.05, 0.05, 0.04, mat(0x1e1f21), 16); w.rotation.x = Math.PI / 2; w.position.set(x, 0.05, sd * 0.095); root.add(w); wheels.push(w); }));
+      [0.12, -0.12].forEach((x) => [-1, 1].forEach((sd) => { const w = zcyl(0.05, 0.04, mat(0x1e1f21), x, 0.05, sd * 0.095, 16); root.add(w); wheels.push(w); }));
       const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), mat(0xffa500, { emissive: 0xff8800, emissiveIntensity: 0.6 })); beacon.position.set(-0.02, 0.24, 0); root.add(beacon);
       this.dyn.add(root); this.register('veh', 'veh.body', root);
       return { root, wheels, beacon };
@@ -370,16 +506,14 @@
         g.add(box(o.r * 2, 0.008, o.r * 2, mat(0xff5a1f), 0, 0.004, 0));
       } else if (o.kind === 'pallet') {
         const wd = mat(0xc2955c); g.add(box(o.w, 0.018, o.d, wd, 0, 0.03, 0)); [-1, 0, 1].forEach((k) => g.add(box(o.w, 0.022, 0.03, wd, 0, 0.011, (k * o.d) / 2.6)));
-        for (let i = 0; i < 9; i++) g.add(box(0.07, 0.05, 0.05, mat(0x9b9893), ((i % 3) - 1) * 0.085, 0.066 + Math.floor(i / 3) * 0.0, (Math.floor(i / 3) - 1) * 0.07));
+        for (let i = 0; i < 9; i++) g.add(box(0.07, 0.05, 0.05, mat(0x9b9893), ((i % 3) - 1) * 0.085, 0.066, (Math.floor(i / 3) - 1) * 0.07));
       } else if (o.kind === 'box') {
         g.add(box(o.w, o.h, o.d, mat(0xb07a45, { map: TEX.wood }), 0, o.h / 2, 0));
       } else {
-        // Kabeltrommel
         const dm = mat(0x9c6b3c); [-1, 1].forEach((s) => { const d = cyl(o.r, o.r, 0.012, dm, 24); d.position.y = o.h / 2 + (s * o.h) / 2 - s * 0.006; g.add(d); });
         const core = cyl(o.r * 0.6, o.r * 0.6, o.h - 0.02, mat(0x1d4fa0), 20); core.position.y = o.h / 2; g.add(core);
       }
       g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-      // Markierung: in Karte eingetragen
       const ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.12, 40), new THREE.MeshBasicMaterial({ color: 0xe5534b, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
       const rr = o.type === 'circle' ? o.r + 0.04 : Math.hypot(o.w, o.d) / 2 + 0.03; ring.scale.set(rr, rr, rr); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.008; g.add(ring);
       this.dyn.add(g);
@@ -388,7 +522,6 @@
 
     // ---- Aufbau für eine Simulation -----------------------------------------------
     build(sim) {
-      // alles Dynamische entfernen
       this.parts = this.parts.filter((p) => p.veh === 'lab');
       this.clearHighlight();
       this.scene.remove(this.dyn); this.dyn = new THREE.Group(); this.scene.add(this.dyn);
@@ -405,16 +538,15 @@
       this.register('lab', 'lab.pile', this.p3.main.g);
       this.o3 = new Map();
       this.syncObstacles();
-      // Markierungen
       const L = sim.loadPose(), Q = sim.queuePose();
-      this.markers.add(this.groundRect(L.x, L.z, 0.5, 0.26, L.th, 0xf2b705));
-      if (sim.caps.fleet) this.markers.add(this.groundRect(Q.x, Q.z, 0.5, 0.26, Q.th, 0x9aa0a6, true));
+      this.markers.add(this.groundRect(L.x, L.z, 0.5, 0.24, L.th, 0xf2b705));
+      if (sim.caps.fleet) this.markers.add(this.groundRect(Q.x, Q.z, 0.5, 0.24, Q.th, 0x9aa0a6, true));
       for (const [k, s] of Object.entries(ACS.SIMCONST.DUMPS)) {
-        this.markers.add(this.groundRect(s.x - 0.25, s.z, 0.95, 0.6, 0, k === sim.mission.dump ? 0x4cbb6c : 0x9aa0a6, k !== sim.mission.dump));
-        const lab = labelSprite(k, '#fff', k === sim.mission.dump ? 'rgba(15,122,50,0.9)' : 'rgba(110,110,110,0.85)', 0.09); lab.position.set(s.x + 0.32, 0.12, s.z - 0.25); this.markers.add(lab);
+        const on = k === sim.mission.dump;
+        this.markers.add(this.groundRect(s.x - 0.42, s.z, 0.95, 0.6, 0, on ? 0x4cbb6c : 0x9aa0a6, !on));
+        const lab = labelSprite(k, '#fff', on ? 'rgba(15,122,50,0.92)' : 'rgba(110,110,110,0.88)', 0.08); lab.position.set(s.x + 0.32, 0.12, s.z - 0.25); this.markers.add(lab);
       }
-      const lt = labelSprite('Laden', '#111', 'rgba(242,183,5,0.92)', 0.08); lt.position.set(L.x + 0.22, 0.1, L.z); this.markers.add(lt);
-      // Pfade, Lidar, Ultraschall, Wahrnehmung
+      const lt = labelSprite('Laden', '#111', 'rgba(242,183,5,0.95)', 0.06); lt.position.set(L.x + 0.2, 0.1, L.z); this.markers.add(lt);
       this.paths = {}; this.lidar = {}; this.uss = {};
       sim.dumpers.forEach((d) => {
         const col = d.id === 'd1' ? 0xe8772e : 0x3f86c9;
@@ -423,13 +555,12 @@
         const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.028, vertexColors: true })); pts.frustumCulled = false; this.dyn.add(pts); this.lidar[d.id] = pts;
         this.uss[d.id] = ACS.USS_MOUNT.map(() => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x4cbb6c, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide })); c.geometry.translate(0, -0.5, 0); c.geometry.rotateZ(Math.PI / 2); this.dyn.add(c); return c; });
       });
-      // Wahrnehmung Bagger: Rahmen um Haufen und Mulde, Lidarpunkte auf der Oberfläche
-      const lm = new THREE.LineBasicMaterial({ color: 0x2a78d6 });
-      this.detPile = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), lm); this.dyn.add(this.detPile);
+      this.detPile = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x2a78d6 })); this.dyn.add(this.detPile);
       this.detDmp = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x1baf7a })); this.dyn.add(this.detDmp);
       const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(160 * 3), 3));
       this.excPts = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0x3fa7d6, size: 0.02 })); this.excPts.frustumCulled = false; this.dyn.add(this.excPts);
       this.update(sim, 0, { sensors: true, paths: true });
+      this.drawMonitors(sim);
     }
     syncObstacles() {
       const sim = this.sim, ids = new Set(sim.obstacles.map((o) => o.id));
@@ -442,79 +573,87 @@
       const e = sim.exc, X = this.exc3;
       X.root.position.set(e.x, 0, e.z); X.root.rotation.y = -e.th;
       X.up.rotation.y = -e.q[0]; X.boom.rotation.z = e.q[1]; X.stick.rotation.z = e.q[2]; X.bucket.rotation.z = e.q[3];
-      X.fill.visible = e.bucket > 0.05; X.fill.scale.set(0.5 + 0.6 * Math.min(1, e.bucket / 1.2), 0.25 + 0.4 * Math.min(1, e.bucket / 1.2), 0.9);
-      if (this._trackOff === undefined) this._trackOff = 0;
+      X.fill.visible = e.bucket > 0.05; const f = Math.min(1, e.bucket / 1.2); X.fill.scale.set(0.5 + 0.55 * f, 0.25 + 0.4 * f, 0.85);
+      // Löffelumlenkung: Gelenkpunkt J aus zwei Kreisen (Schwinge um S, Lasche um C)
+      const a3 = e.q[3], c3 = Math.cos(a3), s3 = Math.sin(a3), S = X.linkS, L2 = G.L2;
+      const C = { x: L2 + X.linkC.x * c3 - X.linkC.y * s3, y: X.linkC.x * s3 + X.linkC.y * c3 };
+      const dx = C.x - S.x, dy = C.y - S.y, d = Math.hypot(dx, dy) || 1e-6, h = Math.sqrt(Math.max(0, X.linkR * X.linkR - (d / 2) ** 2));
+      const J = { x: S.x + dx / 2 - (dy / d) * h, y: S.y + dy / 2 + (dx / d) * h };
+      X.rockers.forEach((m) => setLink(m, S.x, S.y, J.x, J.y)); setLink(X.hlink, J.x, J.y, C.x, C.y);
+      X.jPin.position.set(J.x, J.y, 0); X.jAnchor.position.set(J.x, J.y, 0);
+      if (this.excImuLink) { this.excImuLink.position.set((S.x + J.x) / 2, (S.y + J.y) / 2 + 0.006, 0.027); this.excImuLink.rotation.z = Math.atan2(J.y - S.y, J.x - S.x); }
+      // Ketten (nur bei Fahrt)
+      if (e.trackV && dt) this.excTracks.forEach((tr, i) => { const v = e.manual ? e.trackV[i === 0 ? 0 : 1] || 0 : 0; if (v) { tr.off -= v * dt; this.layTrack(tr); } });
       X.root.updateMatrixWorld(true);
-      this.excCyl.forEach((c) => this.placeCyl(c.A.getWorldPosition(V3()), c.B.getWorldPosition(V3()), c.barrel, c.rod, 0.55));
-      for (const d of sim.dumpers) {
-        const D = this.d3[d.id];
-        D.root.position.set(d.x, 0, d.z); D.root.rotation.y = -d.th;
-        D.steerG.forEach((g) => (g.rotation.y = -d.steer));
-        D.wheels.forEach((w) => (w.rotation.y -= (d.v * dt) / 0.05));
-        D.skip.rotation.z = -d.tip * 1.95;
-        D.load.visible = d.load > 0.05; const f = Math.min(1, d.load / DM.CAP); D.load.scale.set(0.5 + 0.55 * f, 0.15 + 0.7 * f, 0.5 + 0.5 * f); D.load.position.y = 0.01 + 0.03 * f;
+      this.excCyl.forEach((c) => this.placeCyl(c.A.getWorldPosition(V3()), c.B.getWorldPosition(V3()), c.barrel, c.rod, c.barrelLen));
+      for (const dd of sim.dumpers) {
+        const D = this.d3[dd.id];
+        D.root.position.set(dd.x, 0, dd.z); D.root.rotation.y = -dd.th;
+        const gam = 2 * Math.atan(Math.tan(dd.steer) / 2); // Knickwinkel
+        D.front.rotation.y = -gam / 2; D.rear.rotation.y = gam / 2;
+        D.wheels.forEach((w) => (w.rotation.y -= (dd.v * dt) / 0.048));
+        D.skip.rotation.z = dd.tip * 1.05;
+        D.load.visible = dd.load > 0.05; const fl = Math.min(1, dd.load / DM.CAP); D.load.scale.set(0.6 + 0.55 * fl, 0.15 + 0.4 * fl, 0.6 + 0.45 * fl); D.load.position.y = 0.01 + 0.03 * fl;
         D.root.updateMatrixWorld(true);
-        this.placeCyl(D.kA.getWorldPosition(V3()), D.kB.getWorldPosition(V3()), D.kb, D.kr, 0.6);
+        D.cyls.forEach((c) => this.placeCyl(c.A.getWorldPosition(V3()), c.B.getWorldPosition(V3()), c.barrel, c.rod, c.barrelLen));
       }
-      if (this.f3) { const f = sim.foreign; this.f3.root.position.set(f.x, 0, f.z); this.f3.root.rotation.y = -f.th; this.f3.wheels.forEach((w) => (w.rotation.y -= (f.v * dt) / 0.05)); this.f3.beacon.material.emissiveIntensity = 0.3 + 0.7 * (Math.sin(sim.t * 8) > 0 ? 1 : 0); }
+      if (this.f3) { const fv = sim.foreign; this.f3.root.position.set(fv.x, 0, fv.z); this.f3.root.rotation.y = -fv.th; this.f3.wheels.forEach((w) => (w.rotation.y -= (fv.v * dt) / 0.05)); this.f3.beacon.material.emissiveIntensity = 0.3 + 0.7 * (Math.sin(sim.t * 8) > 0 ? 1 : 0); }
       if (this.dr3) {
-        const dr = sim.drone, R = this.dr3; R.root.position.set(dr.x, dr.y, dr.z); R.root.rotation.set(dr.vz * 0.35, -dr.yaw, -dr.vx * 0.0);
-        const spin = dr.state === 'pad' ? 0 : 1; R.rotors.forEach((r, i) => (r.rotation.y += spin * dt * 60 * (i % 2 ? 1 : -1)));
+        const dr = sim.drone, R = this.dr3; R.root.position.set(dr.x, dr.y, dr.z);
+        const fwd = dr.vx * Math.cos(dr.yaw) + dr.vz * Math.sin(dr.yaw), side = -dr.vx * Math.sin(dr.yaw) + dr.vz * Math.cos(dr.yaw);
+        R.root.rotation.set(0, 0, 0); R.root.rotateY(-dr.yaw); R.root.rotateZ(-fwd * 0.35); R.root.rotateX(side * 0.35);
+        const spin = dr.state === 'pad' ? 0 : 1; R.rotors.forEach((r, i) => (r.rotation.y += spin * (dt || 0.016) * 60 * (i % 2 ? 1 : -1)));
         R.foot.visible = dr.y > 0.9; R.foot.position.set(dr.x, 0.012, dr.z); R.foot.scale.set(1.6 * (dr.y / 1.3), 1.2 * (dr.y / 1.3), 1);
       }
       for (const [k, p3] of Object.entries(this.p3)) this.updatePile(p3, sim.piles[k]);
       if (opt.obstaclesChanged) this.syncObstacles();
       for (const o of sim.obstacles) { const o3 = this.o3.get(o.id); if (o3) o3.ring.visible = sim.caps.lidar || sim.caps.drone ? o.known && !!o.user : false; }
-      // Pfade
-      for (const d of sim.dumpers) {
-        const P = this.paths[d.id];
-        P.line.visible = !!(opt.paths && d.path && !d.manual);
-        if (P.line.visible && P.ref !== d.path) { P.ref = d.path; P.line.geometry.dispose(); P.line.geometry = new THREE.BufferGeometry().setFromPoints(d.path.map((p) => V3(p.x, 0.012, p.z))); }
+      for (const dd of sim.dumpers) {
+        const P = this.paths[dd.id];
+        P.line.visible = !!(opt.paths && dd.path && !dd.manual);
+        if (P.line.visible && P.ref !== dd.path) { P.ref = dd.path; P.line.geometry.dispose(); P.line.geometry = new THREE.BufferGeometry().setFromPoints(dd.path.map((p) => V3(p.x, 0.012, p.z))); }
       }
-      // Lidar
-      for (const d of sim.dumpers) {
-        const pts = this.lidar[d.id]; pts.visible = !!(opt.sensors && sim.caps.lidar && d.lidar.length);
+      for (const dd of sim.dumpers) {
+        const pts = this.lidar[dd.id]; pts.visible = !!(opt.sensors && sim.caps.lidar && dd.lidar.length);
         if (pts.visible) {
           const pa = pts.geometry.attributes.position.array, ca = pts.geometry.attributes.color.array;
-          d.lidar.forEach((p, i) => { pa[i * 3] = p.x; pa[i * 3 + 1] = p.hit ? 0.08 : -10; pa[i * 3 + 2] = p.z; const c = p.unk ? [0.9, 0.2, 0.2] : [0.25, 0.75, 0.4]; ca[i * 3] = c[0]; ca[i * 3 + 1] = c[1]; ca[i * 3 + 2] = c[2]; });
+          dd.lidar.forEach((p, i) => { pa[i * 3] = p.x; pa[i * 3 + 1] = p.hit ? 0.08 : -10; pa[i * 3 + 2] = p.z; const c = p.unk ? [0.9, 0.2, 0.2] : [0.25, 0.75, 0.4]; ca[i * 3] = c[0]; ca[i * 3 + 1] = c[1]; ca[i * 3 + 2] = c[2]; });
           pts.geometry.attributes.position.needsUpdate = true; pts.geometry.attributes.color.needsUpdate = true;
         }
-        // Ultraschallkeulen
-        const cs = Math.cos(d.th), sn = Math.sin(d.th);
-        this.uss[d.id].forEach((c, k) => {
+        const cs = Math.cos(dd.th), sn = Math.sin(dd.th);
+        this.uss[dd.id].forEach((c, k) => {
           c.visible = !!(opt.sensors && sim.caps.uss);
           if (!c.visible) return;
-          const m = ACS.USS_MOUNT[k], dist = d.uss[k];
-          c.position.set(d.x + m.x * cs - m.z * sn, 0.065, d.z + m.x * sn + m.z * cs);
-          c.rotation.set(0, -(d.th + m.a), 0);
+          const m = ACS.USS_MOUNT[k], dist = dd.uss[k];
+          c.position.set(dd.x + m.x * cs - m.z * sn, 0.06, dd.z + m.x * sn + m.z * cs);
+          c.rotation.set(0, -(dd.th + m.a), 0);
           c.scale.set(dist, 1, 1);
-          c.material.color.set(dist < 0.22 ? 0xe5534b : dist < 0.4 ? 0xf0b429 : 0x4cbb6c); c.material.opacity = dist < 0.59 ? 0.3 : 0.12;
+          c.material.color.set(dist < 0.2 ? 0xe5534b : dist < 0.4 ? 0xf0b429 : 0x4cbb6c); c.material.opacity = dist < 0.59 ? 0.3 : 0.12;
         });
       }
-      // Wahrnehmung Bagger
       const det = sim.exc.det, showDet = !!(opt.sensors && sim.caps.perception && det);
       this.detPile.visible = this.excPts.visible = showDet && det.pile.r > 0.03;
       this.detDmp.visible = showDet && !!det.dumper;
       if (showDet) {
         const p = det.pile; this.detPile.position.set(p.x, p.h / 2 + 0.005, p.z); this.detPile.scale.set(p.r * 2 + 0.04, p.h + 0.02, p.r * 2 + 0.04);
-        if (det.dumper) { this.detDmp.position.set(det.dumper.x, DM.SKIP_H - 0.02, det.dumper.z); this.detDmp.rotation.y = -det.dumper.th; this.detDmp.scale.set(0.2, 0.12, 0.19); }
+        if (det.dumper) { this.detDmp.position.set(det.dumper.x, DM.SKIP_H - 0.05, det.dumper.z); this.detDmp.rotation.y = -det.dumper.th; this.detDmp.scale.set(0.23, 0.13, 0.21); }
         if ((this._ptsT = (this._ptsT || 0) - dt) <= 0) {
           this._ptsT = 0.25; const pa = this.excPts.geometry.attributes.position.array;
           for (let i = 0; i < 160; i++) { const u = Math.sqrt(Math.random()), a = Math.random() * 6.283; pa[i * 3] = p.x + u * p.r * Math.cos(a); pa[i * 3 + 1] = Math.max(0.004, p.h * (1 - u)) + 0.006; pa[i * 3 + 2] = p.z + u * p.r * Math.sin(a); }
           this.excPts.geometry.attributes.position.needsUpdate = true;
         }
       }
-      // Hervorhebung pulsieren lassen
       if (this.hl.length) {
         this.hlT += opt.pulse || dt || 0.016;
         const k = 0.45 + 0.4 * Math.sin(this.hlT * 5);
-        this.hl.forEach((h) => { h.mats.forEach((m) => m.emissiveIntensity = k); h.helper.update(); });
+        this.hl.forEach((hh) => { hh.mats.forEach((m) => (m.emissiveIntensity = k)); hh.helper.update(); });
       }
     }
-    placeCyl(A, B, barrel, rod, frac) {
+    // Zylinder: Rohr fester Länge am Boden A, Kolbenstange zum Kopf B
+    placeCyl(A, B, barrel, rod, barrelLen) {
       const dir = B.clone().sub(A), L = dir.length(); if (L < 1e-4) return;
       dir.normalize(); const q = new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), dir);
-      const lb = L * frac, lr = L * (1 - frac) + 0.02;
+      const lb = Math.min(L * 0.92, barrelLen), lr = Math.max(0.005, L - lb + 0.012);
       barrel.position.copy(A).addScaledVector(dir, lb / 2); barrel.quaternion.copy(q); barrel.scale.set(1, lb, 1);
       rod.position.copy(B).addScaledVector(dir, -lr / 2); rod.quaternion.copy(q); rod.scale.set(1, lr, 1);
     }
@@ -523,11 +662,12 @@
     findParts(comp, veh) { return this.parts.filter((p) => p.comp === comp && (!veh || p.veh === veh || p.veh === 'lab')); }
     highlight(comps, veh, color = 0xffb000) {
       this.clearHighlight();
-      for (const c of comps) for (const p of this.findParts(c, veh)) {
-        const mats = []; p.obj.traverse((m) => { if (m.isMesh && m.material && m.material.emissive) { m.userData.em = m.userData.em || { c: m.material.emissive.getHex(), i: m.material.emissiveIntensity }; m.material.emissive.set(color); mats.push(m.material); } });
-        const helper = new THREE.BoxHelper(p.obj, color); helper.material.depthTest = false; helper.renderOrder = 10; this.scene.add(helper);
-        this.hl.push({ p, mats, helper });
-      }
+      for (const c of comps) for (const p of this.findParts(c, veh)) this.addHighlight(p, color);
+    }
+    addHighlight(p, color = 0xffb000) {
+      const mats = []; p.obj.traverse((m) => { if (m.isMesh && m.material && m.material.emissive) { m.userData.em = m.userData.em || { c: m.material.emissive.getHex(), i: m.material.emissiveIntensity }; m.material.emissive.set(color); mats.push(m.material); } });
+      const helper = new THREE.BoxHelper(p.obj, color); helper.material.depthTest = false; helper.renderOrder = 10; this.scene.add(helper);
+      this.hl.push({ p, mats, helper });
     }
     clearHighlight() {
       this.hl.forEach((h) => { h.p.obj.traverse((m) => { if (m.isMesh && m.userData.em) { m.material.emissive.setHex(m.userData.em.c); m.material.emissiveIntensity = m.userData.em.i; delete m.userData.em; } }); this.scene.remove(h.helper); h.helper.geometry.dispose(); });
@@ -545,8 +685,6 @@
       if (id === 'cc') return this.ccObj.position.clone().setY(1.0);
       return V3(0, 0, 0);
     }
-
-    // Bodenpunkt unter dem Mauszeiger (Hindernis platzieren)
     pickGround(cx, cy) {
       const r = this.renderer.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
@@ -558,36 +696,46 @@
       return { x: (p.x * 0.5 + 0.5) * r.clientWidth, y: (-p.y * 0.5 + 0.5) * r.clientHeight, behind: p.z > 1 };
     }
 
-    // Kamerabild (Bagger, Dumper, Drohne) im Bild-im-Bild
+    // Kamerafenster: Bagger, Dumper 1/2, Drohne, Deckenkamera, Verfolger
     setInsetCam(kind) {
       const c = this.insetCam, sim = this.sim; if (!sim) return false;
+      c.up.set(0, 1, 0);
       if (kind === 'exc') {
         const m = this.excCamMount; m.updateMatrixWorld(true); const p = m.getWorldPosition(V3());
-        // Kamera auf kurzem Mast links über der Kabine, Blick schräg nach vorn-unten in den Arbeitsbereich
         const e = sim.exc, a = e.th + e.q[0], lx = Math.sin(a), lz = -Math.cos(a);
-        c.position.copy(p).add(V3(0.05 * lx, 0.1, 0.05 * lz)); c.lookAt(e.x + 0.62 * Math.cos(a) + 0.1 * lx, 0.0, e.z + 0.62 * Math.sin(a) + 0.1 * lz); c.fov = 74;
+        c.position.copy(p).add(V3(0.04 * lx, 0.08, 0.04 * lz)); c.lookAt(e.x + 0.62 * Math.cos(a) + 0.08 * lx, 0.0, e.z + 0.62 * Math.sin(a) + 0.08 * lz); c.fov = 74;
       } else if (kind === 'd1' || kind === 'd2') {
         const D = this.d3[kind], d = sim.dumpers.find((x) => x.id === kind); if (!D) return false;
-        const p = D.camMount.getWorldPosition(V3()); c.position.copy(p).add(V3(0.03 * Math.cos(d.th), 0.05, 0.03 * Math.sin(d.th)));
-        c.lookAt(p.x + 1.8 * Math.cos(d.th), 0.0, p.z + 1.8 * Math.sin(d.th)); c.fov = 75;
+        const p = D.camMount.getWorldPosition(V3()); c.position.copy(p).add(V3(0.03 * Math.cos(d.th), 0.03, 0.03 * Math.sin(d.th)));
+        c.lookAt(p.x + 1.6 * Math.cos(d.th), 0.0, p.z + 1.6 * Math.sin(d.th)); c.fov = 75;
+      } else if (kind === 'chase') {
+        const d = sim.dumpers[0]; c.position.set(d.x - 0.75 * Math.cos(d.th), 0.42, d.z - 0.75 * Math.sin(d.th)); c.lookAt(d.x + 0.4 * Math.cos(d.th), 0.06, d.z + 0.4 * Math.sin(d.th)); c.fov = 60;
       } else if (kind === 'drone') {
         if (!this.dr3) return false; const dr = sim.drone; c.position.set(dr.x, dr.y - 0.05, dr.z); c.up.set(Math.cos(dr.yaw), 0, Math.sin(dr.yaw)); c.lookAt(dr.x, 0, dr.z); c.fov = 75;
+      } else if (kind === 'ceil') {
+        c.position.copy(this.ceilCams[1]); c.lookAt(-0.2, 0, 0.1); c.fov = 66;
       } else return false;
-      if (kind !== 'drone') c.up.set(0, 1, 0);
       c.updateProjectionMatrix(); return true;
     }
-    render(inset) {
+    // Hauptansicht und bis zu vier Kamerafenster nebeneinander (unten links)
+    render(insets) {
       const r = this.renderer, el = r.domElement, w = el.clientWidth, h = el.clientHeight;
       r.setScissorTest(false); r.setViewport(0, 0, w, h); r.render(this.scene, this.camera);
-      if (inset && this.setInsetCam(inset)) {
-        const iw = Math.round(Math.min(360, w * 0.3)), ih = Math.round(iw * 0.66), x = 12, y = 12;
+      const list = (insets || []).filter((k) => (k !== 'drone' || this.dr3) && (k !== 'd2' || (this.d3 && this.d3.d2)));
+      if (!list.length) return [];
+      const n = list.length, gap = 8, iw = Math.round(Math.min(330, (w - 24 - (n - 1) * gap) / n)), ih = Math.round(iw * 0.62);
+      const hlv = this.hl.map((x) => x.helper.visible); this.hl.forEach((x) => (x.helper.visible = false));
+      const rects = [];
+      list.forEach((kind, i) => {
+        if (!this.setInsetCam(kind)) return;
+        const x = 12 + i * (iw + gap), y = 12;
         this.insetCam.aspect = iw / ih; this.insetCam.updateProjectionMatrix();
-        const hlv = this.hl.map((x) => x.helper.visible); this.hl.forEach((x) => (x.helper.visible = false));
-        r.setScissorTest(true); r.setScissor(x, y, iw, ih); r.setViewport(x, y, iw, ih); r.render(this.scene, this.insetCam); r.setScissorTest(false);
-        this.hl.forEach((x, i) => (x.helper.visible = hlv[i]));
-        return { x, y: h - y - ih, w: iw, h: ih };
-      }
-      return null;
+        r.setScissorTest(true); r.setScissor(x, y, iw, ih); r.setViewport(x, y, iw, ih); r.render(this.scene, this.insetCam);
+        rects.push({ kind, x, y: h - y - ih, w: iw, h: ih });
+      });
+      r.setScissorTest(false);
+      this.hl.forEach((x, i) => (x.helper.visible = hlv[i]));
+      return rects;
     }
   }
   ACS.Scene3D = Scene3D;

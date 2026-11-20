@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AutoConSim</title>
-  <link rel="stylesheet" href="css/style.css?v=1.0">
+  <link rel="stylesheet" href="css/style.css?v=1.1">
   <script>/* Hell/Dunkel vor dem ersten Zeichnen setzen */ try { const t = JSON.parse(localStorage.getItem('acs-theme')); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* ignorieren */ }</script>
 </head>
 <body>
@@ -122,10 +122,16 @@
 
         <div class="center" id="smCenter">
           <div class="toolbar">
-            <div class="seg" id="smCamSeg">
-              <button data-cam="overview" class="active">Übersicht</button><button data-cam="top">Draufsicht</button><button data-cam="exc">Bagger</button><button data-cam="d1">Dumper</button><button data-cam="drone">Drohne</button>
+            <span class="ctl-lbl">Ansicht</span>
+            <div class="seg" id="smCamSeg" title="Hauptansicht">
+              <button data-cam="overview" class="active">Übersicht</button><button data-cam="top">Draufsicht</button><button data-cam="exc">Bagger</button><button data-cam="d1">Dumper 1</button><button data-cam="d2">Dumper 2</button><button data-cam="drone">Drohne</button><button data-cam="ceil">Deckenkamera</button><button data-cam="ccsite">Bedienplatz</button><button data-cam="cc">Monitore</button>
             </div>
-            <label class="inline-sel">Kamerabild <select id="smInset"><option value="off">aus</option><option value="exc" selected>Bagger</option><option value="d1">Dumper 1</option><option value="d2">Dumper 2</option><option value="drone">Drohne</option></select></label>
+          </div>
+          <div class="toolbar">
+            <span class="ctl-lbl">Kamerafenster</span>
+            <div class="tog-row" id="smInsets" title="Bis zu vier Kamerabilder gleichzeitig einblenden">
+              <button data-inset="exc">Bagger</button><button data-inset="d1">Dumper 1</button><button data-inset="d2">Dumper 2</button><button data-inset="drone">Drohne</button><button data-inset="ceil">Deckenkamera</button><button data-inset="chase">Verfolger</button>
+            </div>
             <label class="chk"><input type="checkbox" id="smSensors" checked> Sensorik</label>
             <label class="chk"><input type="checkbox" id="smPaths" checked> Pfade</label>
             <label class="chk"><input type="checkbox" id="smLabelsChk" checked> Beschriftung</label>
@@ -138,7 +144,7 @@
             <div class="labels" id="smLabels"></div>
             <div class="callouts" id="smCallouts"></div>
             <div class="hud" id="smHud"></div>
-            <div class="inset-lbl" id="smInsetLbl" hidden></div>
+            <div class="inset-lbls" id="smInsetLbls"></div>
             <div class="place-hint" id="smPlaceHint" hidden>Klick auf den Boden setzt ein Hindernis, das die Karte nicht kennt</div>
             <div class="freeze" id="smFreeze" hidden>
               <div class="fz-tag">⏸ Freeze</div>
@@ -217,12 +223,12 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 
-  <script src="js/core.js?v=1.0"></script>
-  <script src="js/data.js?v=1.0"></script>
-  <script src="js/overview.js?v=1.0"></script>
-  <script src="js/sim.js?v=1.0"></script>
-  <script src="js/scene.js?v=1.0"></script>
-  <script src="js/simtab.js?v=1.0"></script>
-  <script src="js/main.js?v=1.0"></script>
+  <script src="js/core.js?v=1.1"></script>
+  <script src="js/data.js?v=1.1"></script>
+  <script src="js/overview.js?v=1.1"></script>
+  <script src="js/sim.js?v=1.1"></script>
+  <script src="js/scene.js?v=1.1"></script>
+  <script src="js/simtab.js?v=1.1"></script>
+  <script src="js/main.js?v=1.1"></script>
 </body>
 </html>

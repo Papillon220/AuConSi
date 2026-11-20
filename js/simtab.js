@@ -14,7 +14,9 @@
 
   let stage = ACS.store.get('sim-stage', 3);
   let sim = null, scene = null, active = false, paused = false, speed = 1;
-  let inset = 'exc', showSensors = true, showPaths = true, showLabels = true;
+  let insets = ACS.store.get('sim-insets', ['exc', 'd1']), showSensors = true, showPaths = true, showLabels = true;
+  const INSET_NAMES = { exc: 'Kamera Bagger', d1: 'Kamera Dumper 1', d2: 'Kamera Dumper 2', drone: 'Drohnenkamera (Nadir)', ceil: 'Deckenkamera', chase: 'Verfolger Dumper 1' };
+  let monT = 0;
   let teleTarget = 'exc', placing = false, placeKind = 0;
   let camMode = 'overview', obstaclesChanged = false, uiT = 0, lastFrame = 0;
   const keys = new Set();
@@ -70,8 +72,13 @@
     top: () => ({ p: [0, 7.6, 0.01], t: [0, 0, 0] }),
     exc: () => { const e = sim.exc; return { p: [e.x + 1.05, 0.85, e.z + 1.15], t: [e.x + 0.25, 0.12, e.z - 0.2] }; },
     d1: () => { const d = sim.dumpers[0]; return { p: [d.x - 0.9 * Math.cos(d.th) + 0.35, 0.65, d.z - 0.9 * Math.sin(d.th) + 0.35], t: [d.x, 0.1, d.z] }; },
+    d2: () => { const d = sim.dumpers[1] || sim.dumpers[0]; return { p: [d.x - 0.9 * Math.cos(d.th) + 0.35, 0.65, d.z - 0.9 * Math.sin(d.th) + 0.35], t: [d.x, 0.1, d.z] }; },
     drone: () => (sim.drone ? { p: [sim.drone.x + 1.2, sim.drone.y + 0.6, sim.drone.z + 1.3], t: [sim.drone.x, sim.drone.y - 0.3, sim.drone.z] } : CAMS.overview()),
+    cc: () => ({ p: [-5.0, 1.28, 0.4], t: [-4.05, 1.08, 0.4] }),
+    ccsite: () => ({ p: [-5.05, 1.5, 0.4], t: [-1.0, 0.0, 0.2] }),
+    ceil: () => ({ p: [3.3, 2.5, -2.3], t: [-0.2, 0, 0.1] }),
   };
+  const FIXED_CAMS = ['overview', 'top', 'cc', 'ccsite', 'ceil'];
   function setCam(mode, dur = 0.9) {
     camMode = mode; ACS.$$('#smCamSeg button').forEach((b) => b.classList.toggle('active', b.dataset.cam === mode));
     const c = CAMS[mode] ? CAMS[mode]() : CAMS.overview();
@@ -185,7 +192,7 @@
     sim.mission.target = 0;
     sim.startMission(s === 1);
     if (sim.drone) { sim.drone.nextT = 5; sim.addObstacle(0.15, 0.62, 'box'); }
-    inset = s >= 5 ? 'drone' : s >= 3 ? 'exc' : 'd1'; $('#smInset').value = inset;
+    setInsets(s >= 5 ? ['exc', 'drone', 'd1'] : s >= 4 ? ['exc', 'd1', 'd2'] : ['exc', 'd1']);
     $('#smDemoTitle').textContent = ACS.DEMO[s] ? ACS.DEMO[s].title : ACS.STAGES[s].title;
     demo.resumeCam = true;
   }
@@ -220,7 +227,7 @@
   function renderVehicles(force) {
     const host = $('#smVeh');
     const rows = sim.vehicles.map((v) => {
-      const canTake = v.id === 'exc' || /^d\d/.test(v.id);
+      const canTake = v.id === 'exc' || v.id === 'drone' || /^d\d/.test(v.id);
       const speedTxt = v.id === 'exc' ? `Löffel ${ACS.fmtNum(v.bucket, 1)} l` : v.id === 'drone' ? `Höhe ${ACS.fmtNum(v.y, 2)} m` : `${ACS.fmtNum(Math.abs(v.v || 0) * 100, 0)} cm/s${v.load !== undefined ? ` · ${ACS.fmtNum(v.load, 1)} l` : ''}`;
       const link = v.id === 'veh' ? '<span class="muted">nicht vernetzt</span>' : v.link ? `<span class="ok">● ${Math.round(v.lat)} ms</span>` : '<span class="fail">● getrennt</span>';
       return `<div class="vrow${teleTarget === v.id ? ' sel' : ''}" data-veh="${v.id}">
@@ -260,7 +267,7 @@
   }
   function renderLabels() {
     const host = $('#smLabels');
-    if (!showLabels || freeze) { host.innerHTML = ''; return; }
+    if (!showLabels || freeze || camMode === 'cc') { host.innerHTML = ''; return; }
     const out = [];
     const tag = (pos, html, cls = '') => { const p = scene.project(pos); if (!p.behind) out.push(`<div class="lbl ${cls}" style="left:${p.x}px;top:${p.y}px">${html}</div>`); };
     tag(scene.vehPos('exc').setY(0.5), `Bagger · ${esc(sim.exc.statusText)}`);
@@ -316,16 +323,18 @@
     const veh = (x, z, th, l, w, col, label) => { ctx.save(); ctx.translate(X(x), Z(z)); ctx.rotate(th); ctx.fillStyle = col; ctx.fillRect((-l / 2) * sc, (-w / 2) * sc, l * sc, w * sc); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo((l / 2) * sc, 0); ctx.lineTo((l / 2 - 0.1) * sc, -0.05 * sc); ctx.lineTo((l / 2 - 0.1) * sc, 0.05 * sc); ctx.fill(); ctx.restore(); if (label) { ctx.fillStyle = css('--ink'); ctx.font = '11px system-ui'; ctx.fillText(label, X(x) + 0.2 * sc, Z(z) - 0.15 * sc); } };
     const e = sim.exc; veh(e.x, e.z, e.th, 0.36, 0.3, '#d9a400', 'B');
     const tip = sim.tipWorld(); ctx.strokeStyle = '#d9a400'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(e.x), Z(e.z)); ctx.lineTo(X(tip.x), Z(tip.z)); ctx.stroke();
-    sim.dumpers.forEach((d) => veh(d.x + 0.03 * Math.cos(d.th), d.z + 0.03 * Math.sin(d.th), d.th, 0.46, 0.2, d.id === 'd1' ? '#e8772e' : '#3f86c9', d.id === 'd1' ? 'D1' : 'D2'));
+    sim.dumpers.forEach((d) => veh(d.x, d.z, d.th, 0.47, 0.2, d.id === 'd1' ? '#e8772e' : '#3f86c9', d.id === 'd1' ? 'D1' : 'D2'));
     if (sim.foreign) veh(sim.foreign.x, sim.foreign.z, sim.foreign.th, 0.46, 0.2, '#4f9a3a', 'R');
     if (sim.drone) { const dr = sim.drone; ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(dr.x), Z(dr.z), 6, 0, 7); ctx.stroke(); }
   }
 
   function renderTeleHelp() {
-    const v = teleTarget === 'exc' ? sim.exc : sim.dumpers.find((d) => d.id === teleTarget);
+    const v = teleVeh();
     const isExc = teleTarget === 'exc';
-    $('#smTeleSel').innerHTML = [sim.exc, ...sim.dumpers].map((x) => `<button data-tele="${x.id}" class="${x.id === teleTarget ? 'active' : ''}">${esc(x.name)}</button>`).join('');
-    $('#smTeleHelp').innerHTML = (v && v.manual ? '' : '<p class="hint warn-t">Fahrzeug fährt automatisch – zum Steuern „Übernehmen“ wählen.</p>') + (isExc
+    $('#smTeleSel').innerHTML = [sim.exc, ...sim.dumpers, ...(sim.drone ? [sim.drone] : [])].map((x) => `<button data-tele="${x.id}" class="${x.id === teleTarget ? 'active' : ''}">${esc(x.name)}</button>`).join('');
+    $('#smTeleHelp').innerHTML = (v && v.manual ? '' : '<p class="hint warn-t">Fahrzeug fährt automatisch – zum Steuern „Übernehmen“ wählen.</p>') + (teleTarget === 'drone'
+      ? '<div class="keys"><span><kbd>W</kbd><kbd>S</kbd> vor/zurück</span><span><kbd>A</kbd><kbd>D</kbd> links/rechts</span><span><kbd>R</kbd><kbd>F</kbd> steigen/sinken</span><span><kbd>Q</kbd><kbd>E</kbd> drehen</span></div><p class="hint">Gamepad: linker Stick Bewegung, rechter Stick Höhe/Drehen. Geofence um die Baustelle; „Freigeben“ fliegt zur Plattform zurück.</p>'
+      : isExc
       ? '<div class="keys"><span><kbd>A</kbd><kbd>D</kbd> Drehwerk</span><span><kbd>W</kbd><kbd>S</kbd> Stiel aus/ein</span><span><kbd>I</kbd><kbd>K</kbd> Ausleger heben/senken</span><span><kbd>J</kbd><kbd>L</kbd> Löffel schließen/öffnen</span><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Fahrwerk</span></div><p class="hint">Gamepad: linker Stick Drehwerk/Stiel, rechter Stick Löffel/Ausleger (ISO-Belegung).</p>'
       : '<div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> Fahren</span><span><kbd>←</kbd><kbd>→</kbd> Lenken</span><span><kbd>Leertaste</kbd> Mulde kippen</span><span><kbd>B</kbd> Mulde zurück</span></div><p class="hint">Gamepad: linker Stick Fahren, rechter Stick Lenken, RT/LT Mulde.</p>');
   }
@@ -355,6 +364,20 @@
       d.input.throttle = ACS.clamp(d.input.throttle, -1, 1); d.input.steer = ACS.clamp(d.input.steer, -1, 1); d.input.tip = ACS.clamp(d.input.tip, -1, 1);
     }
     if (e.manual && teleTarget !== 'exc') Object.keys(e.input).forEach((x) => (e.input[x] = 0));
+    const dr = sim.drone;
+    if (dr && dr.manual) {
+      const u = dr.input, on = teleTarget === 'drone';
+      u.fwd = on ? k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown') : 0; u.side = on ? k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft') : 0;
+      u.up = on ? k('KeyR') + k('PageUp') - k('KeyF') - k('PageDown') : 0; u.yaw = on ? k('KeyE') - k('KeyQ') : 0;
+      if (on && gp) { u.fwd += -dz(gp.axes[1]); u.side += dz(gp.axes[0]); u.up += -dz(gp.axes[3]); u.yaw += dz(gp.axes[2]); }
+      for (const x of Object.keys(u)) u[x] = ACS.clamp(u[x], -1, 1);
+    }
+  }
+  function teleVeh() { return teleTarget === 'exc' ? sim.exc : teleTarget === 'drone' ? sim.drone : sim.dumpers.find((d) => d.id === teleTarget); }
+  // Kamerafenster (bis zu vier gleichzeitig)
+  function setInsets(list) {
+    insets = list.slice(0, 4); ACS.store.set('sim-insets', insets);
+    ACS.$$('#smInsets button').forEach((b) => b.classList.toggle('active', insets.includes(b.dataset.inset)));
   }
 
   // ---------------------------------------------------------------------------
@@ -378,7 +401,7 @@
       if (demo.on) { demo.stageT += dtReal * speed; demoTick(dtReal); demoCam(dtReal); }
     }
     if (demo.on && freeze) { /* Kamera steht beim Freeze */ }
-    if (camMode !== 'overview' && camMode !== 'top' && !demo.on && !tween && !freeze) {
+    if (!FIXED_CAMS.includes(camMode) && !demo.on && !tween && !freeze) {
       // Verfolgerkamera: Ziel mitführen
       const c = CAMS[camMode](); const t = new THREE.Vector3(...c.t), delta = t.clone().sub(scene.controls.target).multiplyScalar(Math.min(1, dtReal * 3));
       scene.controls.target.add(delta); scene.camera.position.add(delta);
@@ -386,9 +409,9 @@
     scene.controls.update();
     scene.update(sim, freeze || paused ? 0 : dtReal * speed, { sensors: showSensors, paths: showPaths, obstaclesChanged, pulse: dtReal });
     obstaclesChanged = false;
-    const ir = scene.render(inset !== 'off' ? inset : null);
-    const il = $('#smInsetLbl');
-    if (ir) { il.hidden = false; il.style.left = ir.x + 'px'; il.style.top = ir.y - 22 + 'px'; il.textContent = { exc: 'Kamera Bagger', d1: 'Kamera Dumper 1', d2: 'Kamera Dumper 2', drone: 'Drohnenkamera (Nadir)' }[inset]; } else il.hidden = true;
+    const rects = scene.render(insets);
+    $('#smInsetLbls').innerHTML = rects.map((r) => `<div class="inset-lbl" style="left:${r.x}px;top:${r.y - 21}px">${INSET_NAMES[r.kind]}</div><div class="inset-frame" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`).join('');
+    if ((monT += dtReal) > 0.5) { monT = 0; scene.drawMonitors(sim); }
     if (freeze) renderCallouts();
     renderLabels();
     if ((uiT += dtReal) > 0.25) { uiT = 0; renderVehicles(); renderKPIs(); renderHUD(); drawMap(); updateMissionBtns(); }
@@ -404,7 +427,14 @@
       $('#smStageSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stopDemo(); setStage(Number(b.dataset.stage)); } });
       // Kamera, Anzeige
       $('#smCamSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setCam(b.dataset.cam); });
-      $('#smInset').addEventListener('change', (e) => (inset = e.target.value));
+      $('#smInsets').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-inset]'); if (!b) return;
+        const k = b.dataset.inset;
+        if (insets.includes(k)) setInsets(insets.filter((x) => x !== k));
+        else if (insets.length >= 4) ACS.toast('Höchstens vier Kamerafenster gleichzeitig');
+        else setInsets([...insets, k]);
+      });
+      setInsets(insets);
       $('#smSensors').addEventListener('change', (e) => (showSensors = e.target.checked));
       $('#smPaths').addEventListener('change', (e) => (showPaths = e.target.checked));
       $('#smLabelsChk').addEventListener('change', (e) => (showLabels = e.target.checked));
@@ -433,8 +463,13 @@
       // Fahrzeuge: Übernehmen / Freigeben, Teleop-Ziel
       $('#smVeh').addEventListener('click', (e) => {
         const b = e.target.closest('[data-take]');
-        if (b) { const id = b.dataset.take, v = id === 'exc' ? sim.exc : sim.dumpers.find((d) => d.id === id); sim.setManual(id, !v.manual); teleTarget = id; renderTeleHelp(); renderVehicles(); return; }
-        const r = e.target.closest('[data-veh]'); if (r && (r.dataset.veh === 'exc' || /^d\d/.test(r.dataset.veh))) { teleTarget = r.dataset.veh; renderTeleHelp(); renderVehicles(); }
+        if (b) {
+          const id = b.dataset.take, v = id === 'exc' ? sim.exc : id === 'drone' ? sim.drone : sim.dumpers.find((d) => d.id === id);
+          sim.setManual(id, !v.manual); teleTarget = id;
+          if (id === 'drone' && v.manual && !insets.includes('drone')) setInsets([...insets.slice(0, 3), 'drone']);
+          renderTeleHelp(); renderVehicles(); return;
+        }
+        const r = e.target.closest('[data-veh]'); if (r && r.dataset.veh !== 'veh') { teleTarget = r.dataset.veh; renderTeleHelp(); renderVehicles(); }
       });
       $('#smTeleSel').addEventListener('click', (e) => { const b = e.target.closest('[data-tele]'); if (b) { teleTarget = b.dataset.tele; renderTeleHelp(); renderVehicles(); } });
       // Komponenten-Info
@@ -459,7 +494,7 @@
         if (e.code === 'Escape') { if (freeze && freeze.manual) endFreeze(); else stopDemo(); return; }
         if (demo.on && e.code === 'Space') { endFreeze(); e.preventDefault(); return; }
         if (e.code === 'KeyP') { paused = !paused; updatePauseBtn(); return; }
-        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'PageUp', 'PageDown'].includes(e.code)) e.preventDefault();
         keys.add(e.code);
       });
       addEventListener('keyup', (e) => keys.delete(e.code));
@@ -475,6 +510,6 @@
     stopDemo,
     get demoOn() { return demo.on; },
     // für Tests in der Browser-Konsole: ACS.SimTab.debug.sim(), ACS.SimTab.debug.freeze(3, 0)
-    debug: { sim: () => sim, scene: () => scene, freeze: (st, k, id) => startFreeze(ACS.DEMO[st].freezes[k], id || 'd1', false) },
+    debug: { sim: () => sim, scene: () => scene, view: (p, t) => { tween = null; camMode = 'overview'; scene.camera.position.set(...p); scene.controls.target.set(...t); }, freeze: (st, k, id) => startFreeze(ACS.DEMO[st].freezes[k], id || 'd1', false) },
   };
 })();

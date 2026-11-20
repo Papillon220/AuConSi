@@ -14,8 +14,11 @@ Ein hydraulischer Raupenbagger und autonome Dumper im Maßstab 1:12 arbeiten auf
   - Änderungen werden im Browser gespeichert; **Export/Import** als JSON, Kostenliste als **CSV** (Excel).
 - **Simulation** – 3D-Modellbaustelle (three.js) mit Command Center.
   - Ausbaustufen 1–5: Teleoperation → eingelernter Grabzyklus und Route mit Ultraschall-Notstopp → Wahrnehmung (Haufen/Mulde), A*-Pfadplanung, Hindernisumfahrung → zwei Dumper, Fremdfahrzeug, Vorfahrt und Kollisionsvermeidung → Drohne vermisst die Baustelle.
-  - Command Center: Mission (Fuhren, Abladepunkt A/B), Not-Halt, WLAN-Störung, Hindernis setzen, Fahrzeuge übernehmen/freigeben, Ereignisprotokoll, Lagebild-Karte, Kennzahlen, Ventilöffnungen und Pumpenauslastung.
-  - Teleoperation per Tastatur oder Gamepad (Bagger in ISO-Belegung).
+  - Maschinen: **Raupenbagger** mit Geometrie angelehnt an den JCB JS220 (Ausleger 5,70 m, Stiel 2,90 m, Löffelradius 1,50 m, Kettenlaufwerk 4,45 m, alles 1:12), Löffelumlenkung als Koppelgetriebe, Gelenkgrenzen wie am Original (keine Kollision von Löffel und Stiel). **Knickgelenkter Dumper** angelehnt an den Wacker Neuson DV90: Kabine vorn, Mulde hinten; zum Abladen setzt er über eine Wendeschleife rückwärts an den Haufen und kippt nach hinten.
+  - Command Center: Mission (Fuhren, Abladepunkt A/B), Not-Halt, WLAN-Störung, Hindernis setzen, Fahrzeuge übernehmen/freigeben, Ereignisprotokoll, Lagebild-Karte, Kennzahlen, Ventilöffnungen und Pumpenauslastung. Die Monitore am 3D-Bedienplatz zeigen Lagebild, Fahrzeugstatus und Mission live.
+  - Flottenlogik: Ladeplatz und Abladebereich werden reserviert (Warteposition), Vorfahrt und Ausweichen gegenüber dem zweiten Dumper und dem nicht vernetzten Radlader.
+  - Teleoperation per Tastatur oder Gamepad: Bagger (ISO-Belegung), Dumper und **Drohne** (W/S/A/D bewegen, R/F Höhe, Q/E drehen; Geofence; bei Freigabe Rückflug zur Plattform).
+  - **Ansichten**: Übersicht, Draufsicht, Bagger, Dumper 1/2, Drohne, Deckenkamera, Bedienplatz, Monitore. **Kamerafenster**: bis zu vier Kamerabilder gleichzeitig (Bagger, Dumper 1/2, Drohne, Deckenkamera, Verfolger).
   - „Komponenten an Bord“: Maus darüber hebt das Bauteil im Modell hervor, Klick erklärt es.
   - **Demo**: „▶ Demo Stufe n“ zeigt den Betrieb einer Stufe; „▶ Demo“ in der Kopfzeile läuft alle Stufen nacheinander durch. Bei bestimmten Ereignissen friert die Simulation ein, die beteiligten Komponenten werden hervorgehoben und beschrieben (Klick oder Leertaste: weiter, Esc: Ende).
 

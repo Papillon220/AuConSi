@@ -12,8 +12,10 @@
   const { clamp, wrap, hypot } = ACS;
 
   const TAN_B = Math.tan((32 * Math.PI) / 180); // Schüttwinkel Split
-  const GEO = (ACS.EXC_GEO = { OFF: 0.06, H0: 0.15, L1: 0.42, L2: 0.22, L3: 0.1 });
-  const DM = (ACS.DMP_GEO = { LW: 0.24, SKIP: 0.15, SKIP_H: 0.13, CAP: 3.6, VMAX: 0.3, DMAX: 0.62 });
+  // Bagger nach JCB JS220 (1:12): Ausleger 5,70 m, Stiel 2,90 m, Löffelradius 1,50 m, Auslegerfuß 1,98 m über Grund
+  const GEO = (ACS.EXC_GEO = { OFF: 0.05, H0: 0.165, L1: 0.475, L2: 0.242, L3: 0.125 });
+  // Dumper nach Wacker Neuson DV90 (1:12): Knicklenker, Kabine vorn, Mulde hinten (Rückwärtskippen), Radstand ~2,9 m
+  const DM = (ACS.DMP_GEO = { LW: 0.24, SKIP: -0.12, SKIP_H: 0.2, CAP: 3.6, VMAX: 0.3, DMAX: 0.62, L: 0.47, W: 0.19 });
   const BUCKET_CAP = 1.2; // Liter
   const SB = (ACS.SANDBOX = { x0: -3, x1: 3, z0: -2, z1: 2 });
   const CELL = 0.05, NX = Math.round((SB.x1 - SB.x0) / CELL), NZ = Math.round((SB.z1 - SB.z0) / CELL);
@@ -22,7 +24,7 @@
   const LOAD_SKIP = { x: -1.355, z: -0.298 }; // Muldenposition beim Beladen (eingelernt)
   const LOAD_TH = Math.PI / 2;
   const QUEUE_DIST = 0.8; // Warteposition: so weit vor der Ladeposition auf der Anfahrtslinie
-  const DUMPS = { A: { x: 2.5, z: 1.15, name: 'Abladepunkt A' }, B: { x: 2.5, z: -1.2, name: 'Abladepunkt B' } };
+  const DUMPS = { A: { x: 2.5, z: 1.45, name: 'Abladepunkt A' }, B: { x: 2.5, z: -1.2, name: 'Abladepunkt B' } };
   const DRONE_PAD = { x: 3.45, z: -1.55 };
 
   ACS.pileGeom = (V) => { const v = Math.max(0, V) / 1000; const r = Math.cbrt((3 * v) / (Math.PI * TAN_B)); return { r, h: r * TAN_B }; };
@@ -166,7 +168,9 @@
     return [a1, a2, psi - a1 - a2];
   }
   ACS.excFK = excFK; ACS.excIK = excIK;
-  const JLIM = [[-Infinity, Infinity], [-0.75, 1.25], [-2.75, -0.35], [-3.3, 0.7]];
+  // Gelenkgrenzen wie am Original (Löffeldrehbereich ~175°): verhindert Kollision von Löffel und Stiel
+  const JLIM = [[-Infinity, Infinity], [-0.8, 1.05], [-2.6, -0.5], [-2.45, 0.6]];
+  ACS.EXC_JLIM = JLIM;
   const VMAX = [0.75, 0.55, 0.8, 1.3]; // rad/s (hydraulische Grenzgeschwindigkeit)
   const FLOW_MAX = 2.1; // Summe der normierten Ventilöffnungen, die die Pumpe versorgen kann
 
@@ -190,7 +194,7 @@
         { id: 'cone1', kind: 'cone', type: 'circle', x: -0.45, z: 0.95, r: 0.06, h: 0.09, known: true, name: 'Pylone' },
         { id: 'cone2', kind: 'cone', type: 'circle', x: -0.25, z: 1.05, r: 0.06, h: 0.09, known: true, name: 'Pylone' },
         { id: 'cone3', kind: 'cone', type: 'circle', x: -0.05, z: 1.15, r: 0.06, h: 0.09, known: true, name: 'Pylone' },
-        { id: 'pallet', kind: 'pallet', type: 'rect', x: 1.2, z: -1.25, w: 0.3, d: 0.26, ang: 0.3, h: 0.12, known: true, name: 'Palette mit Steinen' },
+        { id: 'pallet', kind: 'pallet', type: 'rect', x: -0.35, z: 1.6, w: 0.3, d: 0.26, ang: 0.3, h: 0.12, known: true, name: 'Palette mit Steinen' },
       ];
       this.piles = {
         main: { id: 'main', x: -2.167, z: -0.833, V: 30, V0: 30 },
@@ -208,7 +212,7 @@
       this.dumpers = [this.makeDumper('d1', 'Dumper 1', 0.3, -1.55, Math.PI)];
       if (this.caps.fleet) this.dumpers.push(this.makeDumper('d2', 'Dumper 2', 1.6, 0.75, Math.PI));
       this.foreign = this.caps.fleet ? this.makeForeign() : null;
-      this.drone = this.caps.drone ? { id: 'drone', name: 'Drohne', x: DRONE_PAD.x, y: 0.08, z: DRONE_PAD.z, yaw: Math.PI, vx: 0, vy: 0, vz: 0, state: 'pad', wps: [], wpi: 0, nextT: 8, cover: new Uint8Array(60 * 40), surveys: 0, result: null, link: 1, lat: 15, battery: 100, statusText: 'auf Landeplattform' } : null;
+      this.drone = this.caps.drone ? { id: 'drone', name: 'Drohne', x: DRONE_PAD.x, y: 0.08, z: DRONE_PAD.z, yaw: Math.PI, vx: 0, vy: 0, vz: 0, state: 'pad', wps: [], wpi: 0, nextT: 8, manual: false, input: { fwd: 0, side: 0, up: 0, yaw: 0 }, cover: new Uint8Array(60 * 40), surveys: 0, result: null, link: 1, lat: 15, battery: 100, statusText: 'auf Landeplattform' } : null;
       this.rebuildMap();
     }
 
@@ -226,8 +230,12 @@
         statusText: 'bereit', loadDone: false, buckets: 0, conflictWith: null, replans: 0, yieldEmitted: false, ussEmitted: false, prio: id === 'd1' ? 1 : 2, revFrom: null, collide: false };
     }
     makeForeign() {
-      const pts = []; for (let k = 0; k < 72; k++) { const a = (k / 72) * 2 * Math.PI; pts.push({ x: 0.8 + 0.95 * Math.cos(a), z: 0.0 + 0.42 * Math.sin(a) }); }
-      return { id: 'veh', name: 'Radlader (fremd)', x: pts[0].x, z: pts[0].z, th: Math.PI / 2, v: 0, steer: 0, loop: pts, pi: 0, stopT: 0, statusText: 'fährt Runde', link: 0, lat: 0, battery: 100 };
+      // Runde als Oval (zwei Geraden, Halbkreise R = 0,37 m > Wendekreis), im Uhrzeigersinn der Draufsicht
+      const pts = [], R = 0.37, cz = -0.05, xa = 0.25, xb = 1.35, step = 0.06;
+      const seg = (x0, z0, x1, z1) => { const n = Math.ceil(hypot(x1 - x0, z1 - z0) / step); for (let k = 0; k < n; k++) pts.push({ x: x0 + ((x1 - x0) * k) / n, z: z0 + ((z1 - z0) * k) / n }); };
+      const arc = (cx, a0) => { const n = Math.ceil((Math.PI * R) / step); for (let k = 0; k < n; k++) { const a = a0 + (k / n) * Math.PI; pts.push({ x: cx + R * Math.cos(a), z: cz + R * Math.sin(a) }); } };
+      arc(xb, -Math.PI / 2); seg(xb, cz + R, xa, cz + R); arc(xa, Math.PI / 2); seg(xa, cz - R, xb, cz - R);
+      return { id: 'veh', name: 'Radlader (fremd)', x: pts[0].x, z: pts[0].z, th: 0, v: 0, steer: 0, loop: pts, pi: 0, stopT: 0, statusText: 'fährt Runde', link: 0, lat: 0, battery: 100 };
     }
 
     // Statische Hindernisse für die Planung (bekannte Hindernisse, Haufen, Bagger)
@@ -243,7 +251,7 @@
       const s = this.obstacles.slice();
       for (const p of Object.values(this.piles)) { const g = ACS.pileGeom(p.V); if (g.r > 0.04) s.push({ type: 'circle', x: p.x, z: p.z, r: g.r * 0.8, pile: true }); }
       if (exceptId !== 'exc') s.push({ type: 'circle', x: this.exc.x, z: this.exc.z, r: 0.22, veh: 'exc' });
-      for (const d of this.dumpers) if (d.id !== exceptId) s.push({ type: 'rect', x: d.x + 0.03 * Math.cos(d.th), z: d.z + 0.03 * Math.sin(d.th), w: 0.46, d: 0.2, ang: d.th, veh: d.id });
+      for (const d of this.dumpers) if (d.id !== exceptId) s.push({ type: 'rect', x: d.x, z: d.z, w: DM.L, d: 0.2, ang: d.th, veh: d.id });
       if (this.foreign && exceptId !== 'veh') { const f = this.foreign; s.push({ type: 'rect', x: f.x, z: f.z, w: 0.46, d: 0.2, ang: f.th, veh: 'veh' }); }
       return s;
     }
@@ -267,12 +275,13 @@
     }
     setWifi(down) { this.wifiDown = down; this.wifiT = 0; this.log(down ? 'WLAN-Störung: Verbindung zu den Maschinen unterbrochen' : 'WLAN wieder verfügbar', down ? 'bad' : 'ok'); if (down) this.emit('wifi.lost'); }
     setManual(id, on) {
-      const v = id === 'exc' ? this.exc : this.dumpers.find((d) => d.id === id); if (!v) return;
+      const v = id === 'exc' ? this.exc : id === 'drone' ? this.drone : this.dumpers.find((d) => d.id === id); if (!v) return;
       v.manual = on;
-      if (on) { this.log(`${v.name}: Bediener übernimmt (Teleoperation)`, 'warn'); if (v.input) Object.keys(v.input).forEach((k) => (v.input[k] = 0)); }
+      if (on) { this.log(`${v.name}: Bediener übernimmt (Teleoperation)`, 'warn'); if (v.input) Object.keys(v.input).forEach((k) => (v.input[k] = 0)); if (id === 'drone' && v.state === 'flying') { v.state = 'manual'; v.wps = []; } }
       else {
         this.log(`${v.name}: an Automatik übergeben`, 'ok');
-        if (v.id === 'exc') { v.state = 'idle'; v.wp = []; }
+        if (v.id === 'drone') { if (v.state !== 'pad') this.droneReturn(v); }
+        else if (v.id === 'exc') { v.state = 'idle'; v.wp = []; }
         else { if (this.loadOwner === v.id) this.loadOwner = null; if (this.dumpOwner === v.id) this.dumpOwner = null; v.state = 'idle'; v.path = null; v.tip = 0; }
       }
     }
@@ -296,7 +305,8 @@
     queuePose() { const L = this.loadPose(); return { x: L.x - QUEUE_DIST * Math.cos(L.th), z: L.z - QUEUE_DIST * Math.sin(L.th), th: L.th }; }
     dumpPose() {
       const s = this.dumpSite(), g = ACS.pileGeom(this.dumpPile().V);
-      const th = 0, x = Math.min(s.x - 0.4, s.x - g.r - 0.3);
+      // Mulde hinten: der Dumper steht mit dem Heck zum Abladehaufen (Blick nach Westen)
+      const th = Math.PI, x = Math.min(s.x - 0.4, s.x - g.r - 0.32);
       return { x, z: s.z, th };
     }
     tipWorld() {
@@ -325,7 +335,8 @@
       else if (e.manual) {
         const u = e.input; cmd[0] = u.swing * VMAX[0]; cmd[1] = u.boom * VMAX[1]; cmd[2] = u.stick * VMAX[2]; cmd[3] = u.bucket * VMAX[3];
         // Fahrwerk
-        const vl = u.left * 0.12, vr = u.right * 0.12, v = (vl + vr) / 2, w = (vl - vr) / 0.26;
+        const vl = u.left * 0.12, vr = u.right * 0.12, v = (vl + vr) / 2, w = (vl - vr) / 0.2;
+        e.trackV = [vl, vr];
         if (v || w) { e.th = wrap(e.th + w * dt); e.x = clamp(e.x + v * Math.cos(e.th) * dt, SB.x0 + 0.3, SB.x1 - 0.3); e.z = clamp(e.z + v * Math.sin(e.th) * dt, SB.z0 + 0.3, SB.z1 - 0.3); this._excMoved = true; }
         else if (this._excMoved) { this._excMoved = false; this.rebuildMap(); }
         e.statusText = 'Teleoperation';
@@ -472,9 +483,12 @@
       d.goal = null; d.state = 'toLoad'; d.statusText = 'fährt in Ladeposition';
     }
     goDump(d) {
-      const D = this.dumpPose(), pre = { x: D.x - 0.45, z: D.z };
+      // Wendeschleife (Halbkreis R = 0,4 m) bis zum Vorpunkt P mit Blick vom Haufen weg, dann rückwärts zum Abkippen
+      const D = this.dumpPose(), R = 0.4, P = { x: D.x - 0.45, z: D.z }, s = P.z > 0 ? -1 : 1;
+      const S0 = { x: P.x, z: P.z + s * 2 * R }, C = { x: P.x, z: P.z + s * R }, arc = [];
+      for (let k = 0; k <= 12; k++) { const t = (k / 12) * Math.PI; arc.push({ x: C.x + R * Math.sin(t), z: C.z + s * R * Math.cos(t) }); }
       d.loadDone = false; d.buckets = 0;
-      if (this.setPath(d, pre, [{ x: D.x, z: D.z }], this.dumpSite().name)) { d.state = 'toDump'; d.statusText = 'fährt zum ' + this.dumpSite().name; }
+      if (this.setPath(d, { x: S0.x - 0.35, z: S0.z }, arc, this.dumpSite().name)) { d.state = 'toDump'; d.statusText = 'fährt zum ' + this.dumpSite().name; }
     }
     replanIfNeeded(d, force) {
       if (!d.goal || !d.path || d.manual) return;
@@ -525,7 +539,8 @@
       }
       if (!res) return null;
       const o = res.o;
-      if (o.id === 'veh') return res; // nicht vernetzt: immer Vorfahrt gewähren
+      // nicht vernetzt: Vorfahrt gewähren – außer der Radlader wartet bereits und der eigene Fahrkorridor ist frei
+      if (o.id === 'veh') return o.stopT > 1.0 && d.corrF > 0.28 ? null : res;
       // vernetzter Dumper: stehendes Fahrzeug (Laden/Warten) umfahren bzw. warten; gegenseitiger Konflikt → Priorität
       const mutual = (() => { if (!o.path) return false; let a = 0; for (let i = o.pi; i < o.path.length - 1 && a < 0.35 + 1.4 * Math.max(0.1, o.v); i++) { a += hypot(o.path[i + 1].x - o.path[i].x, o.path[i + 1].z - o.path[i].z); if (hypot(o.path[i].x - d.x, o.path[i].z - d.z) < 0.36) return true; } return false; })();
       if (mutual) { const pd = (d.load > 0.5 ? 0 : 10) + d.prio, po = (o.load > 0.5 ? 0 : 10) + o.prio; if (pd < po) return null; }
@@ -567,7 +582,8 @@
       if (!d.manual && !halted && this.caps.lidar && d.goal && vWanted >= 0 && Math.abs(d.v) < 0.01 && (d.blocked === 'uss' || (d.conflictWith && !this.dumpers.some((o) => o.id === d.conflictWith && (o.state === 'loading' || o.state === 'waitQueue'))))) {
         if ((d.stuckT = (d.stuckT || 0) + dt) > 3) {
           d.stuckT = 0; d.recoverT = 1.6;
-          const o = d.conflictWith && [...this.dumpers, this.foreign].find((x) => x && x.id === d.conflictWith);
+          const vid = d.conflictWith || (d.blocked === 'uss' && d.corrFHit && d.corrFHit.veh) || null;
+          const o = vid && vid !== 'exc' && [...this.dumpers, this.foreign].find((x) => x && x.id === vid);
           d.recoverAvoid = o ? { x: o.x, z: o.z, r: 0.24, until: this.t + 9 } : { x: d.x + (0.34 + d.corrF) * Math.cos(d.th), z: d.z + (0.34 + d.corrF) * Math.sin(d.th), r: 0.14, until: this.t + 9 };
           this.log(`${d.name}: blockiert – Ausweichmanöver`, 'warn', d.name);
         }
@@ -580,7 +596,7 @@
       // Kollisionsprüfung mit der wahren Welt
       const shapes = this.worldShapes(d.id);
       let hitS = null;
-      for (const o of [0.15, 0, -0.13]) { const cx = nx + o * Math.cos(nth), cz = nz + o * Math.sin(nth); for (const sh of shapes) if (sdf(sh, cx, cz) < 0.095) { hitS = sh; break; } if (hitS) break; }
+      for (const o of [0.15, 0, -0.15]) { const cx = nx + o * Math.cos(nth), cz = nz + o * Math.sin(nth); for (const sh of shapes) if (sdf(sh, cx, cz) < 0.095) { hitS = sh; break; } if (hitS) break; }
       const hit = !!hitS || nx < SB.x0 + 0.12 || nx > SB.x1 - 0.12 || nz < SB.z0 + 0.12 || nz > SB.z1 - 0.12;
       if (hit && Math.abs(d.v) > 0.005) {
         if (!d.collide) {
@@ -605,6 +621,10 @@
     dumperAuto(d, dt) {
       const M = this.mission;
       d.waitT = Math.max(0, d.waitT - dt);
+      // Abladebereich (Zone um den Abladepunkt) erst nach dem Verlassen freigeben
+      const DZ = this.dumpPose(), ZONE = 1.3;
+      if (this.dumpOwner === d.id && !['toDump', 'dock', 'dumping'].includes(d.state) && hypot(d.x - DZ.x, d.z - DZ.z) > ZONE + 0.05) this.dumpOwner = null;
+      d.waitingZone = false;
       const follow = (vmax) => {
         const r = this.pursue(d, vmax);
         // Flotten-Konflikte
@@ -615,8 +635,8 @@
           d.conflictWith = c.o.id;
           if (!d.yieldEmitted && r.v < 0.02) { d.yieldEmitted = true; this.log(`${d.name}: gewährt Vorfahrt (${c.o.name})`, 'info', d.name); this.emit('fleet.yield', { id: d.id, other: c.o.id }); }
           const parked = c.o.state === 'loading' || c.o.state === 'waitQueue';
-          // wartet der Radlader seinerseits, wird er früher umfahren
-          const lim = c.o.id === 'veh' ? (c.o.stopT > 1 ? 1.0 : 2.5) : parked ? 10 : 3.5;
+          // wartet der Radlader oder ein Dumper vor dem Abladebereich, wird er früher umfahren
+          const lim = c.o.id === 'veh' ? (c.o.stopT > 1 ? 1.0 : 2.5) : c.o.waitingZone ? 1.5 : parked ? 10 : 3.5;
           if (r.v < 0.02 && (d.blockT += dt) > lim && d.goal) {
             d.blockT = 0; d.avoid = [{ x: c.o.x, z: c.o.z, r: 0.22, until: this.t + 6 }];
             this.replanIfNeeded(d, true);
@@ -639,6 +659,7 @@
             const Q = this.queuePose();
             if (hypot(d.x - Q.x, d.z - Q.z) < 0.3 && Math.abs(wrap(d.th - Q.th)) < 0.6) { this.loadOwner = d.id; this.goLoad(d); return { v: d.v, steer: d.steer }; }
           }
+          d.statusText = 'fährt zur Ladestelle';
           const r = follow(DM.VMAX);
           if (r.done) {
             if (this.loadOwner == null || this.loadOwner === d.id) { this.loadOwner = d.id; this.goLoad(d); }
@@ -668,13 +689,25 @@
           }
           return { v: 0, steer: 0 };
         case 'toDump': {
-          // Abladeplatz reservieren
-          const D = this.dumpPose();
-          if (this.dumpOwner && this.dumpOwner !== d.id && hypot(d.x - D.x, d.z - D.z) < 0.95) { d.statusText = 'wartet: Abladeplatz belegt'; return { v: 0, steer: d.steer }; }
-          if (!this.dumpOwner && hypot(d.x - D.x, d.z - D.z) < 0.95) this.dumpOwner = d.id;
+          // Abladebereich reservieren; ist er belegt, vor der Zone warten
+          const D = DZ, dD = hypot(d.x - D.x, d.z - D.z);
+          if (this.dumpOwner && this.dumpOwner !== d.id && dD < ZONE + 0.15) {
+            d.waitingZone = true;
+            if (d.statusText !== 'wartet: Abladebereich belegt') { d.statusText = 'wartet: Abladebereich belegt'; this.log(`${d.name}: wartet vor dem Abladebereich`, 'info', d.name); this.emit('fleet.queue', { id: d.id }); }
+            return { v: 0, steer: d.steer };
+          }
+          if (!this.dumpOwner && dD < ZONE + 0.15) this.dumpOwner = d.id;
+          d.statusText = 'fährt zum ' + this.dumpSite().name;
           const r = follow(DM.VMAX);
-          if (r.done) { d.state = 'dumping'; d.timer = 0; d.statusText = 'kippt'; this.emit('dmp.dump', { id: d.id }); this.dumpOwner = d.id; }
+          if (r.done) { d.state = 'dock'; d.statusText = 'setzt rückwärts an den Abladehaufen'; this.dumpOwner = d.id; }
           return r;
+        }
+        case 'dock': {
+          // rückwärts an den Abladepunkt: Heck auf den Zielpunkt ausrichten (Lenkung bei Rückwärtsfahrt umgekehrt)
+          const D = this.dumpPose(), along = (d.x - D.x) * Math.cos(D.th) + (d.z - D.z) * Math.sin(D.th);
+          if (along <= 0.01) { d.state = 'dumping'; d.timer = 0; d.statusText = 'kippt'; this.emit('dmp.dump', { id: d.id }); return { v: 0, steer: 0 }; }
+          const thDes = Math.atan2(d.z - D.z, d.x - D.x), herr = wrap(thDes - d.th);
+          return { v: -0.12 * clamp(along / 0.15, 0.35, 1), steer: clamp(-1.6 * herr, -0.45, 0.45) };
         }
         case 'dumping':
           d.timer += dt;
@@ -684,7 +717,10 @@
             d.tip = 0; if (d.load > 0.05) { this.mission.spilled += d.load; } d.load = 0;
             M.delivered++; M.liters += DM.CAP; this._grow = true;
             this.log(`${d.name}: abgeladen – Fuhre ${M.delivered}${M.target ? ' / ' + M.target : ''}`, 'ok', d.name);
-            d.state = 'reverse'; d.revFrom = { x: d.x, z: d.z };
+            // Mulde hinten: nach dem Kippen direkt vorwärts davon (Abladebereich wird beim Verlassen freigegeben)
+            this.rebuildMap();
+            if (M.target && M.delivered >= M.target) { d.state = 'idle'; d.path = null; if (this.dumpers.every((x) => x.state === 'idle' || x === d)) { this.log(`Mission abgeschlossen: ${M.delivered} Fuhren`, 'ok'); M.active = false; this.emit('mission.done'); } }
+            else this.goQueue(d);
           }
           return { v: 0, steer: 0 };
         case 'reverse':
@@ -706,14 +742,14 @@
       const cast = (ox, oz, a, max, noPile) => { const dx = Math.cos(a), dz = Math.sin(a); let t = Math.min(max, rayBounds(ox, oz, dx, dz)), hitO = null; for (const o of shapes) { if (noPile && o.pile) continue; const tt = rayShape(o, ox, oz, dx, dz); if (tt < t) { t = tt; hitO = o; } } return [t, hitO]; };
       if (this.caps.uss) {
         // Echos je Sensor; für Halt/Verzögerung zählen nur Echos im Fahrkorridor (Fahrzeugbreite + Rand)
-        d.corrF = 0.6; d.corrR = 0.6;
+        d.corrF = 0.6; d.corrR = 0.6; d.corrFHit = null;
         ACS.USS_MOUNT.forEach((m, k) => {
           const ox = d.x + m.x * c - m.z * s, oz = d.z + m.x * s + m.z * c; let best = 0.6;
           for (const da of [-0.2, 0, 0.2]) {
-            const a = m.a + da, t = cast(ox, oz, d.th + a, 0.6, true)[0]; best = Math.min(best, t);
+            const a = m.a + da, [t, hitO] = cast(ox, oz, d.th + a, 0.6, true); best = Math.min(best, t);
             if (t < 0.6) {
               const lx = m.x + t * Math.cos(a), lz = m.z + t * Math.sin(a);
-              if (Math.abs(lz) < 0.13) { if (lx > 0) d.corrF = Math.min(d.corrF, lx - 0.26); else d.corrR = Math.min(d.corrR, -0.21 - lx); }
+              if (Math.abs(lz) < 0.13) { if (lx > 0) { if (lx - 0.235 < d.corrF) { d.corrF = lx - 0.235; d.corrFHit = hitO; } } else d.corrR = Math.min(d.corrR, -0.24 - lx); }
             }
           }
           d.uss[k] = best;
@@ -747,7 +783,9 @@
       f.steer = clamp(Math.atan2(2 * 0.24 * Math.sin(alpha), 0.3), -0.6, 0.6);
       // Eigenschutz: hält an, wenn ein Fahrzeug unmittelbar vor ihm steht
       let blocked = false;
-      for (let k = 1; k < 14 && !blocked; k++) { const p = P[(best + k) % n]; for (const o of this.dumpers) if (hypot(p.x - o.x, p.z - o.z) < 0.4 && hypot(o.x - f.x, o.z - f.z) < 0.8) blocked = true; }
+      // Dumperkontur (Front, Mitte, Heck) gegen den eigenen Weg voraus prüfen
+      const pts = this.dumpers.flatMap((o) => [-0.2, 0, 0.2].map((l) => ({ x: o.x + l * Math.cos(o.th), z: o.z + l * Math.sin(o.th) })));
+      for (let k = 1; k < 14 && !blocked; k++) { const p = P[(best + k) % n]; for (const o of pts) if (hypot(p.x - o.x, p.z - o.z) < 0.32 && hypot(o.x - f.x, o.z - f.z) < 0.9) blocked = true; }
       f.stopT = blocked && Math.abs(f.v) < 0.02 ? (f.stopT || 0) + dt : 0;
       const vT = blocked ? 0 : 0.17;
       f.statusText = blocked ? 'hält (Fahrzeug voraus)' : 'fährt Runde (ferngesteuert)';
@@ -757,7 +795,8 @@
 
     // ---- Drohne -------------------------------------------------------------
     startSurvey() {
-      const dr = this.drone; if (!dr || dr.state !== 'pad') return;
+      const dr = this.drone; if (!dr || dr.state !== 'pad' || dr.manual) return;
+      dr.x = DRONE_PAD.x; dr.z = DRONE_PAD.z;
       const wps = [{ x: DRONE_PAD.x, y: 1.3, z: DRONE_PAD.z }];
       const lines = [-1.55, -0.78, 0, 0.78, 1.55];
       lines.forEach((z, i) => { const xs = i % 2 ? [-2.7, 2.7] : [2.7, -2.7]; xs.forEach((x) => wps.push({ x, y: 1.3, z })); });
@@ -765,12 +804,30 @@
       dr.wps = wps; dr.wpi = 0; dr.state = 'flying'; dr.cover.fill(0); dr.surveys++;
       this.log('Drohne: Start zum Vermessungsflug', 'info', 'Drohne'); this.emit('drone.takeoff', { id: 'drone' });
     }
+    droneReturn(dr) {
+      dr.wps = [{ x: DRONE_PAD.x, y: Math.max(0.6, dr.y), z: DRONE_PAD.z }, { x: DRONE_PAD.x, y: 0.08, z: DRONE_PAD.z, land: true }];
+      dr.wpi = 0; dr.state = 'flying'; dr.returning = true;
+    }
     updDrone(dr, dt, halted) {
+      if (dr.manual) {
+        // Teleoperation: Geschwindigkeiten im Drohnen-Koordinatensystem, Geofence um die Baustelle
+        const u = dr.input, k = halted ? 0 : 1;
+        const fx = Math.cos(dr.yaw), fz = Math.sin(dr.yaw), rx = -Math.sin(dr.yaw), rz = Math.cos(dr.yaw);
+        const tvx = k * 0.55 * (u.fwd * fx + u.side * rx), tvz = k * 0.55 * (u.fwd * fz + u.side * rz), tvy = k * 0.35 * u.up;
+        const a = Math.min(1, dt * 3); dr.vx += (tvx - dr.vx) * a; dr.vz += (tvz - dr.vz) * a; dr.vy += (tvy - dr.vy) * a;
+        dr.yaw = wrap(dr.yaw + k * 1.3 * u.yaw * dt);
+        if (dr.y <= 0.081 && tvy <= 0) { dr.vx = dr.vz = dr.vy = 0; dr.state = 'pad'; dr.statusText = 'gelandet (Teleoperation)'; }
+        else { dr.state = 'manual'; dr.statusText = halted ? 'schwebt (sicherer Halt)' : 'Teleoperation'; }
+        dr.x = clamp(dr.x + dr.vx * dt, SB.x0 - 0.3, 3.8); dr.z = clamp(dr.z + dr.vz * dt, SB.z0 - 0.3, SB.z1 + 0.3); dr.y = clamp(dr.y + dr.vy * dt, 0.08, 2.0);
+        this.droneCover(dr);
+        return;
+      }
       if (dr.state === 'pad') {
         dr.statusText = 'auf Landeplattform';
         if (this.mission.active && (dr.nextT -= dt) <= 0) { dr.nextT = 150; this.startSurvey(); }
         return;
       }
+      if (dr.state === 'manual') this.droneReturn(dr);
       const w = dr.wps[dr.wpi]; if (!w) return;
       if (halted && !w.land) { // sicherer Halt: Schweben, bei Verbindungsverlust Rückkehr
         dr.vx *= 0.9; dr.vz *= 0.9; dr.vy *= 0.9; dr.statusText = 'schwebt (sicherer Halt)';
@@ -782,11 +839,14 @@
         if (hypot(dr.vx, dr.vz) > 0.05) dr.yaw = Math.atan2(dr.vz, dr.vx);
         if (dist < 0.06) {
           dr.wpi++;
-          if (dr.wpi >= dr.wps.length) { dr.state = 'pad'; dr.vx = dr.vy = dr.vz = 0; this.droneResult(dr); return; }
+          if (dr.wpi >= dr.wps.length) { dr.state = 'pad'; dr.vx = dr.vy = dr.vz = 0; if (dr.returning) dr.returning = false; else this.droneResult(dr); return; }
         }
-        dr.statusText = dr.wpi === 0 ? 'steigt' : w.land ? 'landet' : dr.wpi >= dr.wps.length - 2 ? 'Rückflug' : `Mäanderflug Bahn ${Math.ceil(dr.wpi / 2)}/5`;
+        dr.statusText = dr.returning ? (w.land ? 'landet' : 'Rückflug zur Plattform') : dr.wpi === 0 ? 'steigt' : w.land ? 'landet' : dr.wpi >= dr.wps.length - 2 ? 'Rückflug' : `Mäanderflug Bahn ${Math.ceil(dr.wpi / 2)}/5`;
       }
       dr.x += dr.vx * dt; dr.y += dr.vy * dt; dr.z += dr.vz * dt;
+      this.droneCover(dr);
+    }
+    droneCover(dr) {
       // Bodenabdeckung der Kamera (Bildbereich ~ 1,6 × 1,2 m bei 1,3 m Flughöhe)
       if (dr.y > 0.9) {
         const fw = 0.8 * (dr.y / 1.3), fd = 0.6 * (dr.y / 1.3);
@@ -812,8 +872,8 @@
   }
   // Ultraschall-Anbauorte am Dumper (Fahrzeugkoordinaten, Blickrichtung)
   ACS.USS_MOUNT = [
-    { x: 0.25, z: -0.085, a: -0.55 }, { x: 0.26, z: -0.03, a: -0.12 }, { x: 0.26, z: 0.03, a: 0.12 }, { x: 0.25, z: 0.085, a: 0.55 },
-    { x: -0.21, z: -0.06, a: Math.PI + 0.25 }, { x: -0.21, z: 0.06, a: Math.PI - 0.25 },
+    { x: 0.225, z: -0.08, a: -0.55 }, { x: 0.235, z: -0.03, a: -0.12 }, { x: 0.235, z: 0.03, a: 0.12 }, { x: 0.225, z: 0.08, a: 0.55 },
+    { x: -0.24, z: -0.06, a: Math.PI + 0.25 }, { x: -0.24, z: 0.06, a: Math.PI - 0.25 },
   ];
   ACS.Sim = Sim;
   ACS.SIMCONST = { EXC_POS, LOAD_SKIP, DUMPS, DRONE_PAD, BUCKET_CAP, DM, GEO };
