@@ -732,7 +732,7 @@
       for (const dd of sim.dumpers) {
         const D = this.d3[dd.id];
         D.root.position.set(dd.x, 0, dd.z); D.root.rotation.y = -dd.th;
-        const gam = 2 * Math.atan(Math.tan(dd.steer) / 2); // Knickwinkel
+        const gam = ACS.artGamma(dd.steer); // Knickwinkel (wie in der Kinematik der Simulation)
         D.front.rotation.y = -gam / 2; D.rear.rotation.y = gam / 2;
         D.wheels.forEach((w) => (w.rotation.y -= (dd.v * dt) / D.WR));
         D.skip.rotation.z = dd.tip * 1.05;
@@ -744,9 +744,8 @@
         const fv = sim.foreign, F = this.f3; F.root.position.set(fv.x, 0, fv.z); F.root.rotation.y = -fv.th;
         F.wheels.forEach((w) => (w.rotation.y -= (fv.v * dt) / F.wr));
         F.beacon.material.emissiveIntensity = 0.3 + 0.7 * (Math.sin(sim.t * 8) > 0 ? 1 : 0);
-        // Knickwinkel aus Gierrate: gamma = 2·atan(L·omega / (2·v)), Radstand L = 2,85 m
-        if (dt && F.lastTh != null && Math.abs(fv.v) > 0.02) { const om = ACS.wrap(fv.th - F.lastTh) / dt, g = 2 * Math.atan((0.2375 * om) / (2 * fv.v)); F.gam += (ACS.clamp(g, -0.7, 0.7) - F.gam) * Math.min(1, dt * 4); }
-        F.lastTh = fv.th; F.front.rotation.y = -F.gam / 2; F.rear.rotation.y = F.gam / 2;
+        // Knickwinkel aus dem Lenkzustand der Simulation (schlupffreie Knicklenker-Kinematik)
+        F.gam = ACS.artGamma(fv.steer); F.front.rotation.y = -F.gam / 2; F.rear.rotation.y = F.gam / 2;
         // Hubgerüst: Fahrt = Transportstellung, Halt = Schaufel abgesenkt
         const moving = Math.abs(fv.v) > 0.01, k = Math.min(1, (dt || 0) * 0.8);
         F.lift += ((moving ? -0.39 : -0.53) - F.lift) * k; F.tilt += ((moving ? 0.5 : 0.02) - F.tilt) * k;

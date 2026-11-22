@@ -35,7 +35,7 @@ Direktlinks: `index.html#sim3` (Simulation Stufe 3), `index.html#demo` (Gesamtde
 |---|---|
 | `js/data.js` | **Projektdaten**: Ausbaustufen, Komponenten mit Preisen, Teilprojekte mit Dauer/Abhängigkeiten, Kompetenzen, Bauteilbeschreibungen, Demo-Drehbuch; Planungsmodell (Kosten, Timeline) |
 | `js/overview.js` | Reiter Overview (Tabellen, Kosten-Diagramm, Architektur, Gantt) |
-| `js/sim.js` | Simulationskern ohne Grafik: Bagger-Kinematik und hydraulische Gelenkdynamik, Ladezyklus, Dumper (Einspurmodell, A*, Pure Pursuit), Ultraschall, Lidar, Flottenlogik, Fremdfahrzeug, Drohne |
+| `js/sim.js` | Simulationskern ohne Grafik: Bagger-Kinematik und hydraulische Gelenkdynamik, Ladezyklus, Dumper und Radlader (Knicklenker-Kinematik ohne Querschlupf, A*, Pure Pursuit), Ultraschall, Lidar, Flottenlogik, Fremdfahrzeug, Drohne |
 | `js/scene.js` | 3D-Modelle und -Szene, Hervorhebung, Kameras |
 | `js/wl_cad.js` | Radlader-Hubgerüst: aus den STL-Dateien per Vertex-Clustering vereinfachte Geometrie (mm, Base64) |
 | `js/simtab.js` | Reiter Simulation: Command Center, Teleoperation, Karte, Demo und Freeze |

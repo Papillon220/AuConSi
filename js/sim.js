@@ -3,7 +3,7 @@
    Modellbaustelle 6 × 4 m, Maßstab 1:12. Koordinaten: x nach rechts, z nach
    „unten“ in der Draufsicht, Gierwinkel θ: Vorwärtsrichtung (cos θ, sin θ).
    Bagger: Drehwerk + Ausleger/Stiel/Löffel mit hydraulischer Geschwindigkeits-
-   begrenzung und Volumenstromaufteilung; Dumper: Knicklenker (Einspurmodell),
+   begrenzung und Volumenstromaufteilung; Dumper: Knicklenker (schlupffreie Knickgelenk-Kinematik),
    A*-Planung auf Belegungsgitter, Pure Pursuit; Sensorik: Ultraschall, Lidar.
    ========================================================================== */
 (function () {
@@ -15,7 +15,7 @@
   // Bagger nach JCB JS220 (1:12): Ausleger 5,70 m, Stiel 2,90 m, Löffelradius 1,50 m, Auslegerfuß 1,98 m über Grund
   const GEO = (ACS.EXC_GEO = { OFF: 0.05, H0: 0.165, L1: 0.475, L2: 0.242, L3: 0.125 });
   // Dumper nach Wacker Neuson DV90 (1:12): Knicklenker, Kabine vorn, Mulde hinten (Rückwärtskippen), Radstand ~2,9 m
-  const DM = (ACS.DMP_GEO = { LW: 0.24, SKIP: -0.13, SKIP_H: 0.2, CAP: 3.6, VMAX: 0.3, DMAX: 0.62, L: 0.47, W: 0.19 });
+  const DM = (ACS.DMP_GEO = { LW: 0.24, SKIP: -0.13, SKIP_H: 0.2, CAP: 3.6, VMAX: 0.3, DMAX: 0.655, SRATE: 1.0, L: 0.47, W: 0.19 });
   const BUCKET_CAP = 1.2; // Liter
   const SB = (ACS.SANDBOX = { x0: -3, x1: 3, z0: -2, z1: 2 });
   const CELL = 0.05, NX = Math.round((SB.x1 - SB.x0) / CELL), NZ = Math.round((SB.z1 - SB.z0) / CELL);
@@ -29,6 +29,19 @@
 
   ACS.pileGeom = (V) => { const v = Math.max(0, V) / 1000; const r = Math.cbrt((3 * v) / (Math.PI * TAN_B)); return { r, h: r * TAN_B }; };
   ACS.TAN_B = TAN_B;
+
+  // Knicklenker ohne Querschlupf. Bezugspunkt ist das Knickgelenk, a = Abstand Gelenk–Achse.
+  // steer ist der gleichwertige Lenkwinkel, Knickwinkel gamma = 2·atan(tan(steer)/2);
+  // Vorderwagen th + gamma/2, Hinterwagen th − gamma/2.
+  // Gierrate: v·sin(gamma/2)/a. Quergeschwindigkeit des Gelenks beim Einknicken: −a·gamma'/(2·cos(gamma/2)).
+  const artGamma = (ACS.artGamma = (steer) => 2 * Math.atan(Math.tan(steer) / 2));
+  function articulate(o, steerNew, dt, a) {
+    const g0 = artGamma(o.steer), g1 = artGamma(steerNew), g = (g0 + g1) / 2, gd = dt > 0 ? (g1 - g0) / dt : 0;
+    const w = (-a * gd) / (2 * Math.cos(g / 2)), thd = (o.v * Math.sin(g / 2)) / a, tm = o.th + (thd * dt) / 2;
+    return { x: o.x + (o.v * Math.cos(tm) - w * Math.sin(tm)) * dt, z: o.z + (o.v * Math.sin(tm) + w * Math.cos(tm)) * dt, th: wrap(o.th + thd * dt) };
+  }
+  // gleichwertiger Lenkwinkel für die Krümmung kappa des Gelenkpunkts
+  const steerFor = (kappa, a) => { const gh = Math.asin(clamp(kappa * a, -0.95, 0.95)); return Math.atan(2 * Math.tan(gh)); };
 
   // ---------------------------------------------------------------------------
   // Geometrie: Abstandsfunktion und Strahlschnitt für Kreise und gedrehte Rechtecke
@@ -515,9 +528,10 @@
       if (dEnd < 0.03 || (best >= P.length - 3 && (dEnd < 0.1 || (aEnd > 1.3 && dEnd < 0.35)))) return { v: 0, steer: d.steer, done: true };
       const Ld = 0.2 + 0.25 * Math.abs(d.v);
       let tgt = end, acc = 0;
-      for (let i = best; i < P.length - 1; i++) { acc += hypot(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z); if (acc >= Ld) { tgt = P[i + 1]; break; } }
+      // Zielpunkt stetig auf dem Pfadsegment interpolieren (kein Springen von Stützpunkt zu Stützpunkt)
+      for (let i = best; i < P.length - 1; i++) { const sl = hypot(P[i + 1].x - P[i].x, P[i + 1].z - P[i].z); if (acc + sl >= Ld) { const u = sl > 1e-9 ? (Ld - acc) / sl : 1; tgt = { x: P[i].x + u * (P[i + 1].x - P[i].x), z: P[i].z + u * (P[i + 1].z - P[i].z) }; break; } acc += sl; }
       const alpha = wrap(Math.atan2(tgt.z - d.z, tgt.x - d.x) - d.th);
-      let steer = Math.atan2(2 * DM.LW * Math.sin(alpha), Math.max(0.08, hypot(tgt.x - d.x, tgt.z - d.z)));
+      let steer = steerFor((2 * Math.sin(alpha)) / Math.max(0.08, hypot(tgt.x - d.x, tgt.z - d.z)), DM.LW / 2);
       steer = clamp(steer, -DM.DMAX, DM.DMAX);
       let v = vmax * clamp(rem / 0.45, 0.18, 1) * (1 - 0.55 * Math.abs(steer) / DM.DMAX);
       if (Math.abs(alpha) > 1.4) v = Math.min(v, 0.08);
@@ -578,6 +592,9 @@
         if (vCmd > 0 && fw < 0.45) vCmd = Math.min(vCmd, 0.04 + 0.6 * (fw - 0.2));
       }
       if (halted) vCmd = 0;
+      // Fahrerverhalten: Sollgeschwindigkeit vorwärts glätten (T = 0,4 s) – kein Pumpen durch Lenk- und Abstandsschwankungen.
+      // Sicherheitsstopps (Ultraschall, Not-Halt, Konflikt-Halt) wirken ungefiltert.
+      if (vCmd > 0 && !d.manual) { d.vf = (d.vf ?? d.v) + (vCmd - (d.vf ?? d.v)) * Math.min(1, dt / 0.4); vCmd = Math.min(d.vf, vCmd + 0.03); } else d.vf = Math.max(0, d.v);
       // Festgefahren (Ultraschall-Halt oder Konflikt) → ab Stufe 3 Ausweichmanöver
       if (!d.manual && !halted && this.caps.lidar && d.goal && vWanted >= 0 && Math.abs(d.v) < 0.01 && (d.blocked === 'uss' || (d.conflictWith && !this.dumpers.some((o) => o.id === d.conflictWith && (o.state === 'loading' || o.state === 'waitQueue'))))) {
         if ((d.stuckT = (d.stuckT || 0) + dt) > 3) {
@@ -589,10 +606,10 @@
         }
       } else d.stuckT = 0;
       // Dynamik: Beschleunigungs- und Lenkratenbegrenzung
-      const acc = vCmd > d.v ? 0.6 : 1.2;
+      const acc = vCmd > d.v ? 0.4 : 1.0;
       d.v += clamp(vCmd - d.v, -acc * dt, acc * dt);
-      d.steer += clamp(sCmd - d.steer, -1.6 * dt, 1.6 * dt);
-      const nx = d.x + d.v * Math.cos(d.th) * dt, nz = d.z + d.v * Math.sin(d.th) * dt, nth = wrap(d.th + (d.v * Math.tan(d.steer) / DM.LW) * dt);
+      const steerNew = d.steer + clamp(sCmd - d.steer, -DM.SRATE * dt, DM.SRATE * dt);
+      const np = articulate(d, steerNew, dt, DM.LW / 2), nx = np.x, nz = np.z, nth = np.th;
       // Kollisionsprüfung mit der wahren Welt
       const shapes = this.worldShapes(d.id);
       let hitS = null;
@@ -605,9 +622,12 @@
           this.log(`${d.name}: KOLLISION mit ${what} (${d.state}, v=${ACS.fmtNum(d.v * 100, 0)} cm/s)`, 'bad', d.name); this.emit('collision', { id: d.id });
         }
         d.v = 0;
+        // Knicken im Stand bewegt das Gelenk seitlich: nur zulassen, wenn das frei ist
+        const sp = articulate({ x: d.x, z: d.z, th: d.th, v: 0, steer: d.steer }, steerNew, dt, DM.LW / 2);
+        if (!shapes.some((sh) => sdf(sh, sp.x, sp.z) < 0.095)) { d.x = sp.x; d.z = sp.z; d.steer = steerNew; }
       } else {
         if (!hit) d.collide = false;
-        d.odo += Math.abs(d.v * dt); d.x = nx; d.z = nz; d.th = nth;
+        d.odo += Math.abs(d.v * dt); d.x = nx; d.z = nz; d.th = nth; d.steer = steerNew;
       }
     }
 
@@ -630,8 +650,8 @@
         // Flotten-Konflikte
         const c = this.fleetConflict(d);
         if (c && !r.done) {
-          const stopDist = 0.06;
-          r.v = c.dist < 0.3 ? 0 : Math.min(r.v, Math.max(0, (c.dist - stopDist) * 0.5));
+          // stetig abbremsen bis 0,3 m vor dem Konfliktpunkt (kein Stop-and-go)
+          r.v = Math.min(r.v, Math.max(0, (c.dist - 0.3) * 0.7));
           d.conflictWith = c.o.id;
           if (!d.yieldEmitted && r.v < 0.02) { d.yieldEmitted = true; this.log(`${d.name}: gewährt Vorfahrt (${c.o.name})`, 'info', d.name); this.emit('fleet.yield', { id: d.id, other: c.o.id }); }
           const parked = c.o.state === 'loading' || c.o.state === 'waitQueue';
@@ -652,7 +672,7 @@
             if (M.target && M.delivered + this.dumpers.filter((x) => x.load > 0.5 || ['toLoad', 'loading', 'toDump', 'dumping'].includes(x.state)).length >= M.target) break;
             if (d.load > 0.5) this.goDump(d); else this.goQueue(d);
           }
-          return { v: 0, steer: 0 };
+          return { v: 0, steer: d.steer };
         case 'toQueue': {
           if (this.loadOwner == null || this.loadOwner === d.id) {
             // Ladeplatz frei → direkt durchfahren, sobald nahe der Warteposition
@@ -669,7 +689,7 @@
         }
         case 'waitQueue':
           if (this.loadOwner == null) { this.loadOwner = d.id; this.goLoad(d); }
-          return { v: 0, steer: 0 };
+          return { v: 0, steer: d.steer };
         case 'toLoad': {
           const r = follow(DM.VMAX * 0.6);
           if (r.done) {
@@ -687,7 +707,7 @@
             this.goDump(d); this.emit('dmp.depart', { id: d.id });
             this.log(`${d.name}: fährt beladen zum ${this.dumpSite().name}`, 'info', d.name);
           }
-          return { v: 0, steer: 0 };
+          return { v: 0, steer: d.steer };
         case 'toDump': {
           // Abladebereich reservieren; ist er belegt, vor der Zone warten
           const D = DZ, dD = hypot(d.x - D.x, d.z - D.z);
@@ -705,7 +725,7 @@
         case 'dock': {
           // rückwärts an den Abladepunkt: Heck auf den Zielpunkt ausrichten (Lenkung bei Rückwärtsfahrt umgekehrt)
           const D = this.dumpPose(), along = (d.x - D.x) * Math.cos(D.th) + (d.z - D.z) * Math.sin(D.th);
-          if (along <= 0.01) { d.state = 'dumping'; d.timer = 0; d.statusText = 'kippt'; this.emit('dmp.dump', { id: d.id }); return { v: 0, steer: 0 }; }
+          if (along <= 0.01) { d.state = 'dumping'; d.timer = 0; d.statusText = 'kippt'; this.emit('dmp.dump', { id: d.id }); return { v: 0, steer: d.steer }; }
           const thDes = Math.atan2(d.z - D.z, d.x - D.x), herr = wrap(thDes - d.th);
           return { v: -0.12 * clamp(along / 0.15, 0.35, 1), steer: clamp(-1.6 * herr, -0.45, 0.45) };
         }
@@ -722,18 +742,18 @@
             if (M.target && M.delivered >= M.target) { d.state = 'idle'; d.path = null; if (this.dumpers.every((x) => x.state === 'idle' || x === d)) { this.log(`Mission abgeschlossen: ${M.delivered} Fuhren`, 'ok'); M.active = false; this.emit('mission.done'); } }
             else this.goQueue(d);
           }
-          return { v: 0, steer: 0 };
+          return { v: 0, steer: d.steer };
         case 'reverse':
           d.statusText = 'setzt zurück';
           if (hypot(d.x - d.revFrom.x, d.z - d.revFrom.z) > 0.4) {
             if (this.dumpOwner === d.id) this.dumpOwner = null;
             this.rebuildMap();
-            if (M.target && M.delivered >= M.target) { d.state = 'idle'; d.path = null; if (this.dumpers.every((x) => x.state === 'idle' || x === d)) { this.log(`Mission abgeschlossen: ${M.delivered} Fuhren`, 'ok'); M.active = false; this.emit('mission.done'); } return { v: 0, steer: 0 }; }
-            this.goQueue(d); return { v: 0, steer: 0 };
+            if (M.target && M.delivered >= M.target) { d.state = 'idle'; d.path = null; if (this.dumpers.every((x) => x.state === 'idle' || x === d)) { this.log(`Mission abgeschlossen: ${M.delivered} Fuhren`, 'ok'); M.active = false; this.emit('mission.done'); } return { v: 0, steer: d.steer }; }
+            this.goQueue(d); return { v: 0, steer: d.steer };
           }
           return { v: -0.15, steer: 0 };
       }
-      return { v: 0, steer: 0 };
+      return { v: 0, steer: d.steer };
     }
 
     // Ultraschall (Stufe 2+) und Lidar (Stufe 3+)
@@ -780,7 +800,7 @@
       for (let k = 0; k < 10; k++) { const i = (f.pi + k) % n, dd = hypot(P[i].x - f.x, P[i].z - f.z); if (dd < bd) { bd = dd; best = i; } }
       f.pi = best;
       const tgt = P[(best + 6) % n], alpha = wrap(Math.atan2(tgt.z - f.z, tgt.x - f.x) - f.th);
-      f.steer = clamp(Math.atan2(2 * 0.24 * Math.sin(alpha), 0.3), -0.6, 0.6);
+      const fSteer = clamp(steerFor((2 * Math.sin(alpha)) / 0.3, 0.12), -0.62, 0.62);
       // Eigenschutz: hält an, wenn ein Fahrzeug unmittelbar vor ihm steht
       let blocked = false;
       // Dumperkontur (Front, Mitte, Heck) gegen den eigenen Weg voraus prüfen
@@ -790,7 +810,8 @@
       const vT = blocked ? 0 : 0.17;
       f.statusText = blocked ? 'hält (Fahrzeug voraus)' : 'fährt Runde (ferngesteuert)';
       f.v += clamp(vT - f.v, -1.0 * dt, 0.5 * dt);
-      f.x += f.v * Math.cos(f.th) * dt; f.z += f.v * Math.sin(f.th) * dt; f.th = wrap(f.th + (f.v * Math.tan(f.steer) / 0.24) * dt);
+      const fp = articulate(f, f.steer + clamp(fSteer - f.steer, -dt, dt), dt, 0.12);
+      f.steer += clamp(fSteer - f.steer, -dt, dt); f.x = fp.x; f.z = fp.z; f.th = fp.th;
     }
 
     // ---- Drohne -------------------------------------------------------------

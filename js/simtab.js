@@ -396,8 +396,9 @@
       if (freeze.t > freeze.dur) endFreeze();
     } else if (!paused) {
       readInputs();
-      const n = Math.max(1, Math.min(24, Math.round(dtReal * speed * 60)));
-      for (let i = 0; i < n; i++) sim.step(1 / 60);
+      // genau die vergangene Zeit simulieren (Teilschritte ≤ 1/60 s) – gleichmäßige Bewegung bei jeder Bildrate
+      const T = dtReal * speed, n = Math.max(1, Math.min(24, Math.ceil(T * 60 - 1e-6)));
+      if (T > 0) for (let i = 0; i < n; i++) sim.step(T / n);
       if (demo.on) { demo.stageT += dtReal * speed; demoTick(dtReal); demoCam(dtReal); }
     }
     if (demo.on && freeze) { /* Kamera steht beim Freeze */ }
