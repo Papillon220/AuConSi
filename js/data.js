@@ -200,7 +200,7 @@
     'dmp.enc': { stage: 2, veh: 'dmp', name: 'Radencoder', text: 'Wegmessung an den Rädern für die Odometrie.' },
     'dmp.lidar': { stage: 3, veh: 'dmp', name: '2D-Lidar 360°', text: 'Lokalisierung in der Karte und Erkennung unbekannter Hindernisse → Neuplanung des Pfads.' },
     'dmp.cam': { stage: 3, veh: 'dmp', name: 'Weitwinkelkamera', text: 'Marker an Lade- und Abladeplatz, Objektklassifikation (Fahrzeug, Hindernis).' },
-    'veh.body': { stage: 4, veh: 'veh', name: 'Fremdfahrzeug (Radlader)', text: 'Nicht vernetzt, fährt ferngesteuert eine eigene Runde – die autonomen Dumper erkennen ihn nur per Lidar und Ultraschall.' },
+    'veh.body': { stage: 4, veh: 'veh', name: 'Fremdfahrzeug (Radlader)', text: 'Knickgelenkter Radlader, Hubgerüst nach CAD-Daten (Hubarm, Kipphebel, Pendelstütze, Schaufel – P-Kinematik). Nicht vernetzt, fährt ferngesteuert eine eigene Runde – die autonomen Dumper erkennen ihn nur per Lidar und Ultraschall.' },
     'drone.cam': { stage: 5, veh: 'drone', name: 'Drohnenkamera (Gimbal)', text: 'Nadir-Bilder im Mäanderflug → Orthofoto und Höhenmodell der Baustelle.' },
     'drone.fc': { stage: 5, veh: 'drone', name: 'Flugregler & Companion Computer', text: 'Position über Visual-Inertial-Odometrie, ROS2-Schnittstelle zum Command Center, Geofence.' },
     'lab.ap': { stage: 0, veh: 'lab', name: 'WLAN-Access-Point', text: 'Eigenes Labornetz (Wi-Fi 6), feste Adressen, eine ROS2-Domäne für alle Maschinen.' },

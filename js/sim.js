@@ -15,7 +15,7 @@
   // Bagger nach JCB JS220 (1:12): Ausleger 5,70 m, Stiel 2,90 m, Löffelradius 1,50 m, Auslegerfuß 1,98 m über Grund
   const GEO = (ACS.EXC_GEO = { OFF: 0.05, H0: 0.165, L1: 0.475, L2: 0.242, L3: 0.125 });
   // Dumper nach Wacker Neuson DV90 (1:12): Knicklenker, Kabine vorn, Mulde hinten (Rückwärtskippen), Radstand ~2,9 m
-  const DM = (ACS.DMP_GEO = { LW: 0.24, SKIP: -0.12, SKIP_H: 0.2, CAP: 3.6, VMAX: 0.3, DMAX: 0.62, L: 0.47, W: 0.19 });
+  const DM = (ACS.DMP_GEO = { LW: 0.24, SKIP: -0.13, SKIP_H: 0.2, CAP: 3.6, VMAX: 0.3, DMAX: 0.62, L: 0.47, W: 0.19 });
   const BUCKET_CAP = 1.2; // Liter
   const SB = (ACS.SANDBOX = { x0: -3, x1: 3, z0: -2, z1: 2 });
   const CELL = 0.05, NX = Math.round((SB.x1 - SB.x0) / CELL), NZ = Math.round((SB.z1 - SB.z0) / CELL);
@@ -252,7 +252,7 @@
       for (const p of Object.values(this.piles)) { const g = ACS.pileGeom(p.V); if (g.r > 0.04) s.push({ type: 'circle', x: p.x, z: p.z, r: g.r * 0.8, pile: true }); }
       if (exceptId !== 'exc') s.push({ type: 'circle', x: this.exc.x, z: this.exc.z, r: 0.22, veh: 'exc' });
       for (const d of this.dumpers) if (d.id !== exceptId) s.push({ type: 'rect', x: d.x, z: d.z, w: DM.L, d: 0.2, ang: d.th, veh: d.id });
-      if (this.foreign && exceptId !== 'veh') { const f = this.foreign; s.push({ type: 'rect', x: f.x, z: f.z, w: 0.46, d: 0.2, ang: f.th, veh: 'veh' }); }
+      if (this.foreign && exceptId !== 'veh') { const f = this.foreign; s.push({ type: 'rect', x: f.x, z: f.z, w: 0.53, d: 0.2, ang: f.th, veh: 'veh' }); }
       return s;
     }
 

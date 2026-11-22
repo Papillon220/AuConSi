@@ -4,6 +4,7 @@
    Bagger: Geometrie angelehnt an JCB JS220 (1:12), Löffelumlenkung als
    Koppelgetriebe (Schwinge + Lasche). Dumper: Knicklenker angelehnt an
    Wacker Neuson DV90 (1:12), Kabine vorn, Mulde hinten (Rückwärtskippen).
+   Radlader: Hubgerüst aus CAD-Daten (js/wl_cad.js, vereinfachte STL), P-Kinematik.
    ========================================================================== */
 (function () {
   'use strict';
@@ -212,7 +213,7 @@
 
     // ---- Bagger (Geometrie angelehnt an JCB JS220, 1:12) -----------------------
     buildExcavator(stage) {
-      const yel = mat(0xf5b400, { roughness: 0.45, metalness: 0.15 }), yel2 = mat(0xe0a200, { roughness: 0.5 });
+      const yel = mat(0xf5b400, { roughness: 0.45, metalness: 0.15 });
       const dk = mat(0x2a2c30, { roughness: 0.7 }), steel = mat(0x8b9097, { metalness: 0.6, roughness: 0.35 }), chrome = mat(0xdfe3e8, { metalness: 0.9, roughness: 0.15 });
       const orange = mat(0xff6a13, { emissive: 0x401000 }), glass = mat(0x7fb1d6, { transparent: true, opacity: 0.45, metalness: 0.4, roughness: 0.05 });
       const root = new THREE.Group();
@@ -240,57 +241,78 @@
       const ring = cyl(0.075, 0.075, 0.016, steel, 32); ring.position.y = 0.087; under.add(ring); this.register('exc', 'exc.swing', ring);
       if (stage >= 2) { const enc = cyl(0.012, 0.012, 0.016, mat(0x3a7bd5)); enc.position.set(0.065, 0.087, 0.05); under.add(enc); this.register('exc', 'exc.enc', enc); }
       // Oberwagen (Heckradius 2,85 m)
+      // Rahmen, Motorraum und Gegengewicht bilden einen geschlossenen Körper (Grundriss: Rechteck + Heckbogen)
       const up = new THREE.Group(); up.position.y = 0.095; root.add(up);
-      up.add(box(0.25, 0.028, 0.224, dk, -0.005, 0.014, 0));
-      const cw = new THREE.Shape(); const R = 0.236, a0 = (152 * Math.PI) / 180, a1 = (208 * Math.PI) / 180;
-      cw.moveTo(-0.13, -0.112); for (let k = 0; k <= 16; k++) { const a = a1 - ((a1 - a0) * k) / 16; cw.lineTo(R * Math.cos(a), -R * Math.sin(a)); } cw.lineTo(-0.13, 0.112); cw.closePath();
-      const cwg = new THREE.ExtrudeGeometry(cw, { depth: 0.075, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2 }); cwg.rotateX(-Math.PI / 2);
-      const cwm = new THREE.Mesh(cwg, yel); cwm.position.y = 0.028; cwm.castShadow = true; up.add(cwm);
-      up.add(box(0.005, 0.02, 0.2, dk, -0.236, 0.05, 0)); // Heckleuchtenleiste
-      // Motorhaube mit Lüftungsgittern
-      up.add(box(0.11, 0.085, 0.222, yel, -0.075, 0.07, 0));
-      for (let k = 0; k < 5; k++) up.add(box(0.07, 0.003, 0.012, dk, -0.075, 0.114, -0.08 + k * 0.012));
-      up.add(cyl(0.006, 0.006, 0.05, dk).translateX(-0.06).translateY(0.135).translateZ(0.07)); // Auspuff
-      // Tankblock rechts vorn, Werkzeugkasten
-      up.add(box(0.13, 0.085, 0.074, yel, 0.055, 0.07, 0.074));
-      up.add(box(0.05, 0.04, 0.074, yel2, 0.13, 0.048, 0.074));
-      // Geländer rechts
-      [0.0, 0.1].forEach((x) => up.add(cyl(0.002, 0.002, 0.035, dk).translateX(x).translateY(0.13).translateZ(0.108)));
-      up.add(box(0.11, 0.003, 0.003, dk, 0.05, 0.147, 0.108));
-      // Kabine links vorn (Kabinenhöhe ~3,0 m über Grund)
-      const cab = new THREE.Group(); cab.position.set(0.058, 0.028, -0.076);
-      cab.add(box(0.12, 0.006, 0.074, dk, 0, 0.004, 0));
-      cab.add(box(0.114, 0.112, 0.068, glass, 0, 0.064, 0));
-      [[-0.057, -0.034], [0.057, -0.034], [-0.057, 0.034], [0.057, 0.034]].forEach(([x, z]) => cab.add(box(0.007, 0.118, 0.007, dk, x, 0.064, z)));
-      cab.add(box(0.12, 0.008, 0.074, dk, 0, 0.124, 0), box(0.11, 0.004, 0.064, yel, -0.003, 0.13, 0));
-      cab.add(box(0.012, 0.03, 0.05, dk, -0.03, 0.03, 0)); // Fahrersitz
-      cab.add(box(0.003, 0.004, 0.02, steel, 0.02, 0.06, -0.035)); // Türgriff
+      const RT = 0.2375, HW = 0.114, BV = 0.008;
+      const plan = (xf, r, hw, h, m, bevel) => {
+        const al = Math.asin(hw / r), s = new THREE.Shape(); s.moveTo(xf, -hw);
+        for (let k = 0; k <= 24; k++) { const a = Math.PI + al - (2 * al * k) / 24; s.lineTo(r * Math.cos(a), r * Math.sin(a)); }
+        s.lineTo(xf, hw); s.closePath();
+        const g = new THREE.ExtrudeGeometry(s, bevel ? { depth: h - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3 } : { depth: h, bevelEnabled: false });
+        g.rotateX(-Math.PI / 2); if (bevel) g.translate(0, bevel, 0);
+        const me = new THREE.Mesh(g, m); me.castShadow = true; me.receiveShadow = true; return me;
+      };
+      up.add(plan(-0.02, RT - BV, HW - BV, 0.092, yel, BV)); // Motorraum + Gegengewicht (Oberkante 2,25 m)
+      up.add(plan(-0.125, RT + 0.0012, HW + 0.0012, 0.03, dk, 0)); // dunkles Gegengewicht-Unterteil
+      up.add(box(0.147, 0.028, 2 * HW, dk, 0.0525, 0.014, 0)); // Drehrahmen vorn
+      const louv = mat(0xffffff, { map: canvasTex(128, 64, (c, w, h) => { c.fillStyle = '#1e1f22'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a3c40'; for (let y = 4; y < h; y += 8) c.fillRect(4, y, w - 8, 4); }), roughness: 0.8 });
+      up.add(box(0.075, 0.036, 0.002, louv, -0.085, 0.058, HW + 0.001), box(0.05, 0.03, 0.002, louv, -0.06, 0.055, -HW - 0.001)); // Seitengitter
+      // Motorhaube mit Lüftungsgittern, Auspuff
+      up.add(box(0.13, 0.01, 0.13, yel, -0.105, 0.097, 0.03));
+      up.add(box(0.07, 0.0015, 0.09, louv, -0.09, 0.1025, 0.03));
+      up.add(cyl(0.005, 0.006, 0.04, dk).translateX(-0.045).translateY(0.12).translateZ(0.075));
+      [-0.06, 0.06].forEach((z) => up.add(box(0.004, 0.01, 0.022, mat(0xd23b2a, { emissive: 0x400000 }), -Math.sqrt(RT * RT - z * z) - 0.001, 0.065, z))); // Heckleuchten
+      // Tank und Staukasten rechts vorn mit Trittflächen, Geländer
+      up.add(box(0.08, 0.062, 0.07, yel, 0.02, 0.059, 0.079));
+      up.add(box(0.065, 0.036, 0.07, yel, 0.0925, 0.046, 0.079), box(0.06, 0.002, 0.064, dk, 0.0925, 0.065, 0.079));
+      const rail = mat(0x1d1e21, { roughness: 0.5 });
+      [[0.105, 0.064], [0.03, 0.09], [-0.06, 0.102], [-0.16, 0.092]].forEach(([x, y]) => up.add(cyl(0.0016, 0.0016, 0.142 - y, rail, 6).translateX(x).translateY((0.142 + y) / 2).translateZ(0.108)));
+      up.add(box(0.265, 0.003, 0.003, rail, -0.0275, 0.142, 0.108), box(0.265, 0.003, 0.003, rail, -0.0275, 0.122, 0.108));
+      // Kabine links vorn (Kabinendach ~3,0 m über Grund), Rahmen dunkel, Front geneigt
+      const cab = new THREE.Group(); cab.position.set(0, 0.028, -0.08);
+      const cabDk = mat(0x1e1f22, { roughness: 0.55 });
+      cab.add(box(0.14, 0.022, 0.072, cabDk, 0.052, 0.011, 0));
+      cab.add(profile([[-0.016, 0.022], [0.12, 0.022], [0.112, 0.138], [0.1, 0.147], [-0.016, 0.147]], 0.066, glass));
+      [-0.034, 0.034].forEach((z) => {
+        cab.add(box(0.006, 0.128, 0.006, cabDk, -0.016, 0.086, z));
+        const fp = linkBox(0.006, 0.006, cabDk); fp.position.z = z; setLink(fp, 0.12, 0.022, 0.111, 0.142); cab.add(fp);
+        cab.add(box(0.136, 0.006, 0.006, cabDk, 0.052, 0.025, z));
+      });
+      cab.add(box(0.005, 0.124, 0.006, cabDk, 0.04, 0.084, -0.034)); // Türholm
+      cab.add(profile([[-0.02, 0.145], [0.102, 0.145], [0.117, 0.141], [0.118, 0.15], [0.104, 0.158], [-0.02, 0.158]], 0.074, cabDk)); // Dach
+      cab.add(box(0.016, 0.034, 0.044, cabDk, 0.0, 0.05, 0), box(0.012, 0.04, 0.044, cabDk, -0.008, 0.076, 0)); // Sitz
+      [-0.022, 0.022].forEach((z) => cab.add(box(0.03, 0.022, 0.01, cabDk, 0.015, 0.044, z))); // Konsolen
+      cab.add(box(0.003, 0.004, 0.02, steel, 0.005, 0.07, -0.0375)); // Türgriff
+      cab.add(cyl(0.0012, 0.0012, 0.05, cabDk, 5).translateX(-0.0).translateY(0.13).translateZ(-0.045)); // Spiegelhalter
+      cab.add(box(0.004, 0.016, 0.01, cabDk, 0.0, 0.155, -0.048), box(0.004, 0.016, 0.01, cabDk, 0.124, 0.08, -0.04));
+      const bea = cyl(0.005, 0.006, 0.01, mat(0xff9a1f, { emissive: 0x7a3a00 }), 10); bea.position.set(-0.008, 0.163, 0.022); cab.add(bea);
       up.add(cab);
-      // Hydraulik: Pumpe, Ventilblock mit Schläuchen
+      // Hydraulik: Pumpe und Ventilblock mittig hinter dem Auslegerfuß
       const hyd = new THREE.Group();
-      const pump = zcyl(0.014, 0.04, steel, -0.01, 0.126, 0.06, 14); pump.rotation.set(0, 0, Math.PI / 2); hyd.add(pump);
-      hyd.add(box(0.045, 0.02, 0.04, mat(0xb8bcc2, { metalness: 0.6, roughness: 0.3 }), 0.06, 0.124, 0.07));
-      [0.045, 0.055, 0.065, 0.075].forEach((x, i) => { const p = cyl(0.0035, 0.0035, 0.01, mat(i % 2 ? 0x2a6bd1 : 0xd23b2a)); p.position.set(x, 0.138, 0.07); hyd.add(p); });
+      const pump = zcyl(0.011, 0.03, steel, -0.004, 0.044, 0.026, 14); pump.rotation.set(0, 0, Math.PI / 2); hyd.add(pump);
+      hyd.add(box(0.032, 0.026, 0.036, mat(0xb8bcc2, { metalness: 0.6, roughness: 0.3 }), 0.0, 0.041, -0.014));
+      [-0.026, -0.018, -0.01, -0.002].forEach((z, i) => { const p = cyl(0.003, 0.003, 0.01, mat(i % 2 ? 0x2a6bd1 : 0xd23b2a)); p.position.set(0.0, 0.058, z); hyd.add(p); });
       up.add(hyd); this.register('exc', 'exc.hyd', hyd);
       // Elektronik auf der Motorhaube
-      const jet = new THREE.Group(); jet.position.set(-0.07, 0.1135, -0.03);
+      const jet = new THREE.Group(); jet.position.set(-0.1, 0.092, -0.065);
       jet.add(box(0.06, 0.016, 0.05, mat(0x1d1f22), 0, 0.008, 0)); for (let i = 0; i < 6; i++) jet.add(box(0.045, 0.01, 0.003, mat(0x9aa0a6, { metalness: 0.7 }), 0, 0.021, -0.019 + i * 0.0076)); jet.add(box(0.062, 0.003, 0.052, mat(0x76b900), 0, 0.001, 0));
       up.add(jet); this.register('exc', 'exc.jetson', jet);
-      const mcu = box(0.035, 0.007, 0.028, mat(0x1f5fbf), -0.12, 0.117, -0.06); up.add(mcu); this.register('exc', 'exc.mcu', mcu);
-      up.add(box(0.04, 0.025, 0.035, mat(0x2f6fdb), -0.12, 0.126, 0.02));
-      const wifi = new THREE.Group(); wifi.add(cyl(0.0025, 0.0025, 0.08, dk).translateY(0.04)); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), dk); ball.position.y = 0.08; wifi.add(ball); wifi.position.set(-0.2, 0.103, -0.07); up.add(wifi); this.register('exc', 'exc.wifi', wifi);
+      const mcu = box(0.035, 0.007, 0.028, mat(0x1f5fbf), -0.04, 0.0955, -0.07); up.add(mcu); this.register('exc', 'exc.mcu', mcu);
+      up.add(box(0.034, 0.02, 0.03, mat(0x2f6fdb), -0.165, 0.112, 0.03));
+      const wifi = new THREE.Group(); wifi.add(cyl(0.0025, 0.0025, 0.08, dk).translateY(0.04)); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), dk); ball.position.y = 0.08; wifi.add(ball); wifi.position.set(-0.19, 0.092, -0.07); up.add(wifi); this.register('exc', 'exc.wifi', wifi);
       if (stage >= 3) {
-        const lid = new THREE.Group(); lid.position.set(0.04, 0.178, -0.076); lid.add(cyl(0.02, 0.02, 0.026, mat(0x222428))); lid.add(cyl(0.021, 0.021, 0.006, mat(0x3fa7d6, { emissive: 0x0b3346 })).translateY(0.004)); up.add(lid); this.register('exc', 'exc.lidar', lid);
-        const cam = new THREE.Group(); cam.position.set(0.105, 0.17, -0.076); cam.add(box(0.02, 0.018, 0.064, mat(0x2b2b2b))); [-0.022, 0.022].forEach((z) => { const l = cyl(0.006, 0.006, 0.006, mat(0x0d3b66, { metalness: 0.6 })); l.rotation.z = Math.PI / 2; l.position.set(0.011, 0, z); cam.add(l); }); up.add(cam); this.register('exc', 'exc.cam', cam);
+        const lid = new THREE.Group(); lid.position.set(0.025, 0.2, -0.08); lid.add(cyl(0.02, 0.02, 0.026, mat(0x222428))); lid.add(cyl(0.021, 0.021, 0.006, mat(0x3fa7d6, { emissive: 0x0b3346 })).translateY(0.004)); up.add(lid); this.register('exc', 'exc.lidar', lid);
+        const cam = new THREE.Group(); cam.position.set(0.11, 0.195, -0.08); cam.add(box(0.02, 0.018, 0.064, mat(0x2b2b2b))); [-0.022, 0.022].forEach((z) => { const l = cyl(0.006, 0.006, 0.006, mat(0x0d3b66, { metalness: 0.6 })); l.rotation.z = Math.PI / 2; l.position.set(0.011, 0, z); cam.add(l); }); up.add(cam); this.register('exc', 'exc.cam', cam);
         this.excCamMount = cam;
       } else this.excCamMount = cab;
       const imu = (parent, x, y, z) => { const b = box(0.022, 0.01, 0.018, orange, x, y, z); parent.add(b); this.register('exc', 'exc.imu', b); return b; };
-      // Auslegerfuß
-      up.add(box(0.05, 0.05, 0.06, dk, G.OFF - 0.005, G.H0 - 0.095 - 0.02, 0));
+      // Auslegerfuß (Lagerbock zwischen Kabine und Tank)
+      [-0.0255, 0.0255].forEach((z) => { const pl = profile([[0.012, 0.028], [0.105, 0.028], [G.OFF + 0.02, G.H0 - 0.095 + 0.004], [G.OFF - 0.004, G.H0 - 0.095 + 0.018], [G.OFF - 0.028, G.H0 - 0.095 + 0.004]], 0.006, dk); pl.position.z = z; up.add(pl); });
+      [-0.031, 0.031].forEach((z) => up.add(box(0.02, 0.014, 0.018, dk, 0.122, 0.035, z))); // Lagerböcke Auslegerzylinder
       // Ausleger (Monoblock, gekröpft; Länge 5,70 m)
       const boom = new THREE.Group(); boom.position.set(G.OFF, G.H0 - 0.095, 0); up.add(boom);
       const L1 = G.L1;
-      boom.add(profile([[-0.022, 0.0], [-0.012, 0.022], [0.12, 0.052], [0.245, 0.078], [0.32, 0.064], [L1 + 0.012, 0.02], [L1 + 0.016, -0.006], [L1 - 0.01, -0.02], [0.33, 0.022], [0.25, 0.034], [0.12, -0.004], [0.0, -0.025]], 0.042, yel));
+      boom.add(profile([[-0.022, 0.0], [-0.012, 0.022], [0.12, 0.052], [0.245, 0.078], [0.32, 0.064], [L1 + 0.012, 0.02], [L1 + 0.016, -0.006], [L1 - 0.01, -0.02], [0.33, 0.016], [0.25, 0.024], [0.12, -0.01], [0.0, -0.025]], 0.042, yel));
       boom.add(zcyl(0.012, 0.06, steel, 0, 0, 0, 14), zcyl(0.011, 0.05, steel, L1, 0, 0, 14));
       const hose = (pts, parent, z) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => V3(x, y, z))); const m = new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.0028, 6), dk); parent.add(m); };
       hose([[0.02, 0.03], [0.13, 0.064], [0.245, 0.09], [0.3, 0.085]], boom, 0.013); hose([[0.02, 0.03], [0.13, 0.064], [0.245, 0.09], [0.3, 0.085]], boom, -0.013);
@@ -311,21 +333,23 @@
       [-0.016, 0.016].forEach((z) => bucket.add(box(0.03, 0.045, 0.006, bk, 0.012, 0.03, z))); // Ohren
       const fill = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), mat(0x8d8a84, { map: TEX.gravel, roughness: 1 })); fill.scale.set(1, 0.55, 0.85); fill.position.set(0.062, 0.03, 0); bucket.add(fill);
       // Löffelumlenkung: Schwinge (an Stiel) und Lasche (zum Löffel)
-      const linkS = { x: L2 - 0.04, y: 0.012 }, linkC = { x: 0.015, y: 0.05 }, linkR = 0.05;
+      // Schwinge 0,72 m, Lasche 0,81 m, Laschenbolzen 0,42 m unter 80° am Löffel: Umlenkung bleibt über den ganzen Löffelwinkel außen am Stiel
+      const linkS = { x: 0.167, y: 0.014 }, linkC = { x: 0.035 * Math.cos(1.396), y: 0.035 * Math.sin(1.396) }, linkR = [0.06, 0.0675];
       const rockers = [-0.022, 0.022].map((z) => { const m = linkBox(0.008, 0.005, dk); m.position.z = z; stick.add(m); return m; });
-      const hlink = linkBox(0.01, 0.026, dk); stick.add(hlink);
+      const hlink = [-0.026, 0.026].map((z) => { const m = linkBox(0.009, 0.005, dk); m.position.z = z; stick.add(m); return m; });
+      [-0.0185, 0.0185].forEach((z) => bucket.add(box(0.016, 0.016, 0.005, bk, linkC.x, linkC.y, z), zcyl(0.0055, 0.06, steel, linkC.x, linkC.y, 0, 10)));
       const jPin = zcyl(0.006, 0.05, steel, 0, 0, 0, 10); stick.add(jPin);
       stick.add(zcyl(0.006, 0.05, steel, linkS.x, linkS.y, 0, 10));
       const jAnchor = new THREE.Object3D(); stick.add(jAnchor);
-      if (stage >= 2) { imu(up, 0.0, 0.03, -0.025); imu(boom, 0.13, 0.05, 0.024); imu(stick, 0.06, 0.005, 0.02); }
+      if (stage >= 2) { imu(up, -0.03, 0.097, -0.005); imu(boom, 0.13, 0.05, 0.024); imu(stick, 0.06, 0.005, 0.02); }
       if (stage >= 2) { const bi = box(0.018, 0.008, 0.012, orange, 0, 0, 0); stick.add(bi); this.register('exc', 'exc.imu', bi); this.excImuLink = bi; }
       // Zylinder (Rohr fester Länge + Kolbenstange)
       const anc = (parent, x, y, z = 0) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
       const cyls = new THREE.Group();
       const mk = (A, B, r, barrelLen) => { const barrel = cyl(r, r, 1, yel, 14), rod = cyl(r * 0.55, r * 0.55, 1, chrome, 10); cyls.add(barrel, rod); return { A, B, barrel, rod, barrelLen }; };
       this.excCyl = [
-        mk(anc(up, 0.125, 0.018, 0.031), anc(boom, 0.17, 0.002, 0.031), 0.0095, 0.085),
-        mk(anc(up, 0.125, 0.018, -0.031), anc(boom, 0.17, 0.002, -0.031), 0.0095, 0.085),
+        mk(anc(up, 0.128, 0.034, 0.031), anc(boom, 0.17, 0.002, 0.031), 0.0095, 0.085),
+        mk(anc(up, 0.128, 0.034, -0.031), anc(boom, 0.17, 0.002, -0.031), 0.0095, 0.085),
         mk(anc(boom, 0.24, 0.085), anc(stick, -0.066, 0.06), 0.01, 0.17),
         mk(anc(stick, 0.03, 0.032), jAnchor, 0.0085, 0.12),
       ];
@@ -350,99 +374,218 @@
 
     // ---- Dumper (Knicklenker angelehnt an Wacker Neuson DV90, 1:12) ---------------
     buildDumper(id, color, stage) {
+      // Proportionen nach Seitenansicht DV90: Radstand 2,9 m, Räder Ø 1,3 m, Höhe 3,0 m, Breite 2,3 m (alle 1:12).
+      // Knickgelenk bei x = 0. Kabine endet bei x = +0,07, Mulde beginnt bei x = -0,03 → bei vollem Knickwinkel bleibt Abstand.
       const body = mat(color, { roughness: 0.45, metalness: 0.12 }), dk = mat(0x2a2c30, { roughness: 0.7 }), steel = mat(0x8b9097, { metalness: 0.6, roughness: 0.35 });
-      const chrome = mat(0xdfe3e8, { metalness: 0.9, roughness: 0.15 }), orange = mat(0xff6a13, { emissive: 0x401000 }), glass = mat(0x7fb1d6, { transparent: true, opacity: 0.45, metalness: 0.4, roughness: 0.05 });
-      const tyre = mat(0x1b1c1e, { roughness: 0.95 });
+      const gray = mat(0x55595f, { roughness: 0.6, metalness: 0.2 }), frameG = mat(0xa3a8ae, { roughness: 0.45, metalness: 0.3 });
+      const chrome = mat(0xdfe3e8, { metalness: 0.9, roughness: 0.15 }), orange = mat(0xff6a13, { emissive: 0x401000 }), glass = mat(0x8fbad8, { transparent: true, opacity: 0.38, metalness: 0.4, roughness: 0.05, side: THREE.DoubleSide });
+      const tyre = mat(0x1b1c1e, { roughness: 0.95 }), red = mat(0xc62828, { roughness: 0.5 });
+      const WR = 0.053, WZ = 0.075;
       const root = new THREE.Group();
       const front = new THREE.Group(), rear = new THREE.Group(); root.add(front, rear);
       // Knickgelenk
-      root.add(zcyl(0.012, 0.03, steel, 0, 0.075, 0, 12)); const kj = cyl(0.01, 0.01, 0.07, steel, 12); kj.position.set(0, 0.075, 0); root.add(kj);
-      // Räder (Ø ~1,1 m)
+      root.add(zcyl(0.012, 0.03, steel, 0, 0.075, 0, 12)); const kj = cyl(0.009, 0.009, 0.06, steel, 12); kj.position.set(0, 0.075, 0); root.add(kj);
+      // Räder (Ø 1,3 m) mit Stollen
       const wheels = [], drive = new THREE.Group();
       const wheel = (parent, x, sd) => {
-        const g = new THREE.Group(); g.position.set(x, 0.048, sd * 0.077);
-        const w = zcyl(0.048, 0.036, tyre, 0, 0, 0, 22); g.add(w);
-        for (let k = 0; k < 14; k++) { const lug = box(0.006, 0.03, 0.01, tyre, 0, 0, 0); const a = (k / 14) * Math.PI * 2; lug.position.set(0.048 * Math.cos(a), 0, 0.048 * Math.sin(a)); lug.rotation.y = -a; w.add(lug); }
-        g.add(zcyl(0.026, 0.038, mat(0xc9ccd0, { metalness: 0.5 }), 0, 0, sd * 0.001, 16));
+        const g = new THREE.Group(); g.position.set(x, WR, sd * WZ);
+        const w = zcyl(WR - 0.004, 0.042, tyre, 0, 0, 0, 24); g.add(w);
+        for (let k = 0; k < 16; k++) { const lug = box(0.006, 0.019, 0.011, tyre, 0, 0, 0); const a = (k / 16) * Math.PI * 2; [-1, 1].forEach((h) => { const l = lug.clone(); l.position.set((WR - 0.002) * Math.cos(a + h * 0.1), h * 0.011, (WR - 0.002) * Math.sin(a + h * 0.1)); l.rotation.y = -(a + h * 0.1); w.add(l); }); }
+        g.add(zcyl(0.03, 0.044, mat(0xc9ccd0, { metalness: 0.5 }), 0, 0, sd * 0.001, 18), zcyl(0.012, 0.046, steel, 0, 0, sd * 0.001, 10));
         parent.add(g); wheels.push(w); return g;
       };
-      // Vorderwagen: Fahrgestell, Motorhaube, Kabine (Dual-View-Kabine)
-      front.add(box(0.2, 0.034, 0.12, dk, 0.11, 0.066, 0));
-      front.add(profile([[0.07, 0.0], [0.07, 0.07], [0.2, 0.066], [0.232, 0.04], [0.232, 0.0]], 0.15, body).translateY(0.08));
-      for (let k = 0; k < 4; k++) front.add(box(0.004, 0.005, 0.12, dk, 0.233, 0.09 + k * 0.01, 0)); // Kühlergrill
-      front.add(box(0.012, 0.022, 0.18, dk, 0.236, 0.058, 0)); // Stoßfänger
-      [-1, 1].forEach((sd) => { front.add(box(0.008, 0.012, 0.025, mat(0xfff3c4, { emissive: 0x665c33 }), 0.237, 0.118, sd * 0.05)); }); // Scheinwerfer
-      const cab = new THREE.Group(); cab.position.set(0.035, 0.08, 0);
-      cab.add(box(0.075, 0.006, 0.14, dk, 0, 0.003, 0), box(0.07, 0.15, 0.13, glass, 0, 0.081, 0));
-      [[-0.035, -0.066], [0.035, -0.066], [-0.035, 0.066], [0.035, 0.066]].forEach(([x, z]) => cab.add(box(0.007, 0.158, 0.007, dk, x, 0.081, z)));
-      cab.add(box(0.084, 0.01, 0.148, dk, 0, 0.162, 0), box(0.076, 0.004, 0.14, body, 0, 0.169, 0));
-      cab.add(box(0.03, 0.03, 0.045, dk, -0.008, 0.035, 0)); // Drehsitz
+      // Vorderwagen: Rahmen, Motor-/Kabinensockel (gelb), Kühlergrill vorn, Dual-View-Kabine, Turm hinter der Kabine
+      front.add(box(0.19, 0.03, 0.1, gray, 0.12, 0.07, 0));
+      front.add(box(0.045, 0.13, 0.08, gray, 0.048, 0.125, 0)); // Turm (Hydrauliktank, Knickgelenk-Aufnahme)
+      front.add(profile([[0.07, 0.085], [0.205, 0.085], [0.214, 0.1], [0.214, 0.148], [0.205, 0.154], [0.07, 0.154]], 0.172, body));
+      front.add(box(0.003, 0.046, 0.104, gray, 0.2165, 0.122, 0)); // Grillfeld
+      for (let k = 0; k < 7; k++) front.add(box(0.002, 0.04, 0.004, dk, 0.2185, 0.122, -0.042 + k * 0.014));
+      [-1, 1].forEach((sd) => front.add(box(0.008, 0.014, 0.018, mat(0xfff3c4, { emissive: 0x665c33 }), 0.214, 0.104, sd * 0.07))); // Scheinwerfer
+      front.add(box(0.008, 0.016, 0.16, gray, 0.215, 0.077, 0)); // Stoßfänger
+      for (let k = 0; k < 6; k++) front.add(box(0.002, 0.012, 0.012, k % 2 ? red : mat(0xf2f2f2), 0.2195, 0.077, -0.06 + k * 0.024)); // Warnmarkierung
+      front.add(box(0.03, 0.004, 0.03, red, 0.2, 0.045, -0.088), box(0.03, 0.004, 0.03, red, 0.2, 0.07, -0.088)); // Aufstieg
+      [-1, 1].forEach((sd) => { // Kotflügel vorn
+        const fd = profile([[0.06, 0.098], [0.08, 0.114], [0.16, 0.114], [0.18, 0.098], [0.175, 0.095], [0.158, 0.108], [0.082, 0.108], [0.065, 0.095]], 0.046, gray); fd.position.z = sd * WZ; front.add(fd);
+      });
+      const cab = new THREE.Group(); cab.position.set(0.137, 0.154, 0);
+      cab.add(box(0.13, 0.088, 0.164, glass, 0, 0.045, 0));
+      [[-0.063, -0.08], [0.063, -0.08], [-0.063, 0.08], [0.063, 0.08], [0.0, -0.08], [0.0, 0.08]].forEach(([x, z]) => cab.add(box(0.006, 0.094, 0.006, frameG, x, 0.045, z)));
+      [-0.08, 0.08].forEach((z) => cab.add(box(0.132, 0.005, 0.006, frameG, 0, 0.002, z)));
+      [-0.063, 0.063].forEach((x) => cab.add(box(0.006, 0.005, 0.166, frameG, x, 0.002, 0)));
+      cab.add(box(0.142, 0.008, 0.174, frameG, 0, 0.093, 0), box(0.12, 0.004, 0.15, mat(0xc4c8cc), 0, 0.099, 0)); // Dach
+      cab.add(box(0.026, 0.03, 0.04, dk, -0.01, 0.015, 0), box(0.008, 0.032, 0.04, dk, -0.024, 0.045, 0)); // Drehsitz
+      const sw = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0018, 6, 16), dk); sw.position.set(0.035, 0.035, 0); sw.rotation.y = Math.PI / 2; sw.rotation.x = 0.5; cab.add(sw);
+      [-1, 1].forEach((sd) => { // Spiegel an Auslegern
+        const arm = box(0.004, 0.004, 0.035, dk, 0.062, 0.085, sd * 0.1); cab.add(arm);
+        cab.add(box(0.004, 0.026, 0.016, dk, 0.064, 0.066, sd * 0.118));
+      });
+      cab.add(cyl(0.002, 0.002, 0.06, red, 6).translateX(0.066).translateY(0.03).translateZ(0.083)); // Haltegriff
+      const bea = cyl(0.006, 0.007, 0.012, mat(0xff9a1f, { emissive: 0x7a3a00 }), 10); bea.position.set(-0.04, 0.105, -0.05); cab.add(bea);
       front.add(cab);
-      wheel(front, 0.125, -1); wheel(front, 0.125, 1);
-      [-1, 1].forEach((sd) => front.add(box(0.06, 0.006, 0.04, dk, 0.125, 0.1, sd * 0.077))); // Kotflügel
-      // Hinterwagen mit Mulde (Rückwärtskippen)
-      rear.add(box(0.22, 0.034, 0.12, dk, -0.115, 0.066, 0));
-      wheel(rear, -0.125, -1); wheel(rear, -0.125, 1);
-      const skip = new THREE.Group(); skip.position.set(-0.215, 0.1, 0); rear.add(skip);
+      wheel(front, 0.12, -1); wheel(front, 0.12, 1);
+      // Hinterwagen: Rahmen, Kipplager, Mulde (wannenförmig, Seiten ausgestellt), Kabinenschutzgitter
+      rear.add(box(0.195, 0.032, 0.1, gray, -0.122, 0.072, 0));
+      rear.add(box(0.012, 0.022, 0.15, gray, -0.218, 0.07, 0)); // Heckträger
+      [-1, 1].forEach((sd) => rear.add(box(0.006, 0.01, 0.014, red, -0.2245, 0.074, sd * 0.06)));
+      [-0.04, 0.04].forEach((z) => rear.add(box(0.03, 0.02, 0.012, gray, -0.165, 0.093, z))); // Kipplager
+      wheel(rear, -0.12, -1); wheel(rear, -0.12, 1);
+      const PV = { x: -0.165, y: 0.102 };
+      const skip = new THREE.Group(); skip.position.set(PV.x, PV.y, 0); rear.add(skip);
       const sk = mat(color, { roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide });
-      const prof = [[-0.012, 0.0], [0.198, 0.0], [0.214, 0.112], [0.02, 0.1], [-0.03, 0.055]];
-      [-0.094, 0.094].forEach((z) => { const p = profile(prof, 0.004, sk); p.position.z = z; skip.add(p); });
-      skip.add(box(0.21, 0.005, 0.19, sk, 0.093, 0.0025, 0));
-      const fw = box(0.006, 0.115, 0.19, sk, 0.206, 0.056, 0); fw.rotation.z = -0.14; skip.add(fw);
-      skip.add(box(0.03, 0.006, 0.196, sk, 0.226, 0.118, 0)); // Kabinenschutz-Kante
-      const rl = box(0.06, 0.005, 0.19, sk, -0.008, 0.028, 0); rl.rotation.z = -0.75; skip.add(rl); // Heckauslauf
-      [0.05, 0.12].forEach((x) => skip.add(box(0.006, 0.012, 0.192, sk, x, -0.006, 0))); // Querträger
-      const load = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), mat(0x8d8a84, { map: TEX.gravel, roughness: 1 })); load.scale.set(1.15, 0.45, 1.05); load.position.set(0.1, 0.03, 0); skip.add(load);
+      // Querschnitte von der Kabinenseite (Front) bis zur Auskippkante: Oberkante (x, y, halbe Breite), Unterkante (x, y, halbe Breite)
+      const secs = [
+        [[-0.03, 0.198, 0.097], [-0.044, 0.104, 0.05]],
+        [[-0.09, 0.19, 0.098], [-0.1, 0.103, 0.05]],
+        [[-0.15, 0.181, 0.098], [-0.165, 0.103, 0.054]],
+        [[-0.212, 0.172, 0.099], [-0.226, 0.134, 0.08]],
+        [[-0.238, 0.175, 0.1], [-0.238, 0.163, 0.1]],
+      ].map(([t, b]) => [[t[0] - PV.x, t[1] - PV.y, t[2]], [b[0] - PV.x, b[1] - PV.y, b[2]]]);
+      const pos = [], idx = [];
+      secs.forEach(([t, b]) => pos.push(t[0], t[1], -t[2], b[0], b[1], -b[2], b[0], b[1], b[2], t[0], t[1], t[2]));
+      for (let i = 0; i < secs.length - 1; i++) for (let j = 0; j < 3; j++) { const a = i * 4 + j, c = (i + 1) * 4 + j; idx.push(a, c, a + 1, a + 1, c, c + 1); }
+      idx.push(0, 1, 2, 0, 2, 3); // Stirnwand
+      const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setIndex(idx); tg.computeVertexNormals();
+      const tub = new THREE.Mesh(tg, sk); tub.castShadow = true; tub.receiveShadow = true; skip.add(tub);
+      for (let i = 0; i < secs.length - 1; i++) [-1, 1].forEach((sd) => { // Randverstärkung oben
+        const [p, q] = [secs[i][0], secs[i + 1][0]]; const m = linkBox(0.006, 0.006, sk); m.position.z = sd * (p[2] + q[2]) / 2; setLink(m, p[0], p[1], q[0], q[1]); skip.add(m);
+      });
+      skip.add(box(0.008, 0.008, 0.2, sk, secs[0][0][0], secs[0][0][1], 0)); // Oberkante Stirnwand
+      [-0.025, -0.075].forEach((x) => skip.add(box(0.008, 0.012, 0.11, dk, x - PV.x + -0.07, -0.004, 0))); // Querträger
+      [-0.035, 0.035].forEach((z) => skip.add(box(0.13, 0.01, 0.01, dk, 0.06, -0.004, z))); // Längsträger
+      const guard = new THREE.Group(); guard.position.set(secs[0][0][0] - 0.004, secs[0][0][1], 0); // Kabinenschutzgitter
+      [-0.045, 0.045].forEach((z) => guard.add(box(0.005, 0.05, 0.005, dk, 0, 0.025, z)));
+      guard.add(box(0.005, 0.005, 0.095, dk, 0, 0.05, 0));
+      for (let k = 0; k < 6; k++) guard.add(box(0.003, 0.046, 0.003, dk, 0, 0.025, -0.035 + k * 0.014));
+      skip.add(guard);
+      const load = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 12), mat(0x8d8a84, { map: TEX.gravel, roughness: 1 })); load.position.set(0.065, 0.03, 0); skip.add(load);
       // Kippzylinder, Lenkzylinder
       const cylG = new THREE.Group(); this.dyn.add(cylG);
       const mkc = (A, B, r, bl, m = body) => { const b = cyl(r, r, 1, m, 10), rd = cyl(r * 0.55, r * 0.55, 1, chrome, 8); cylG.add(b, rd); return { A, B, barrel: b, rod: rd, barrelLen: bl }; };
       const anc = (parent, x, y, z = 0) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
-      const tipCyl = [-0.035, 0.035].map((z) => mkc(anc(rear, -0.03, 0.07, z), anc(skip, 0.16, 0.0, z), 0.007, 0.05));
+      const tipCyl = [-0.028, 0.028].map((z) => mkc(anc(rear, -0.05, 0.08, z), anc(skip, 0.075, 0.0, z), 0.0075, 0.034, gray));
       const steerG = new THREE.Group(); this.dyn.add(steerG);
-      const steerCyl = [-0.05, 0.05].map((z) => { const b = cyl(0.006, 0.006, 1, dk, 8), rd = cyl(0.0035, 0.0035, 1, chrome, 8); steerG.add(b, rd); return { A: anc(front, 0.05, 0.075, z), B: anc(rear, -0.05, 0.075, z), barrel: b, rod: rd, barrelLen: 0.05 }; });
+      const steerCyl = [-0.045, 0.045].map((z) => { const b = cyl(0.006, 0.006, 1, dk, 8), rd = cyl(0.0035, 0.0035, 1, chrome, 8); steerG.add(b, rd); return { A: anc(front, 0.045, 0.072, z), B: anc(rear, -0.05, 0.072, z), barrel: b, rod: rd, barrelLen: 0.05 }; });
       this.register(id, 'dmp.hyd', cylG);
       drive.add(steerG); this.dyn.add(drive);
       this.register(id, 'dmp.drive', drive);
       wheels.forEach((w) => this.register(id, 'dmp.drive', w));
-      // Elektronik und Sensorik
-      const jet = new THREE.Group(); jet.position.set(0.16, 0.148, 0);
+      // Elektronik und Sensorik (Jetson auf dem Kabinendach, Lidar vorn auf dem Dach)
+      const roofY = 0.154 + 0.101;
+      const jet = new THREE.Group(); jet.position.set(0.1, roofY, 0.02);
       jet.add(box(0.055, 0.015, 0.045, mat(0x1d1f22), 0, 0.0075, 0)); for (let i = 0; i < 5; i++) jet.add(box(0.04, 0.009, 0.003, mat(0x9aa0a6, { metalness: 0.7 }), 0, 0.019, -0.016 + i * 0.008)); jet.add(box(0.057, 0.003, 0.047, mat(0x76b900), 0, 0.001, 0));
       front.add(jet); this.register(id, 'dmp.jetson', jet);
-      front.add(box(0.035, 0.02, 0.03, mat(0x2f6fdb), 0.2, 0.156, 0.045));
-      const wifi = new THREE.Group(); wifi.add(cyl(0.0025, 0.0025, 0.06, dk).translateY(0.03)); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 10, 8), dk); ball.position.y = 0.06; wifi.add(ball); wifi.position.set(0.015, 0.252, 0.055); front.add(wifi); this.register(id, 'dmp.wifi', wifi);
-      const num = labelSprite(id === 'd1' ? '1' : '2', '#fff', 'rgba(20,20,20,0.88)', 0.05); num.position.set(0.035, 0.29, -0.03); front.add(num);
+      front.add(box(0.03, 0.02, 0.04, mat(0x2f6fdb), 0.048, 0.2, 0));
+      const wifi = new THREE.Group(); wifi.add(cyl(0.0025, 0.0025, 0.06, dk).translateY(0.03)); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 10, 8), dk); ball.position.y = 0.06; wifi.add(ball); wifi.position.set(0.085, roofY, 0.065); front.add(wifi); this.register(id, 'dmp.wifi', wifi);
+      const num = labelSprite(id === 'd1' ? '1' : '2', '#fff', 'rgba(20,20,20,0.88)', 0.05); num.position.set(0.12, roofY + 0.07, -0.03); front.add(num);
       let camMount = cab;
       if (stage >= 2 || id === 'd2') {
-        const imuB = box(0.022, 0.01, 0.018, orange, 0.1, 0.088, -0.045); front.add(imuB); this.register(id, 'dmp.imu', imuB);
+        const imuB = box(0.022, 0.01, 0.018, orange, 0.05, 0.095, -0.05); front.add(imuB); this.register(id, 'dmp.imu', imuB);
         // Ultraschallsensoren an Vorder- bzw. Hinterwagen
         const ussF = new THREE.Group(), ussR = new THREE.Group();
         ACS.USS_MOUNT.forEach((m) => { const u = zcyl(0.0085, 0.012, mat(0x9aa3ad, { metalness: 0.4 }), 0, 0, 0, 10); u.rotation.set(0, 0, Math.PI / 2); const g = new THREE.Group(); g.position.set(m.x, 0.06, m.z); g.rotation.y = -m.a; u.position.x = 0.005; g.add(u); (m.x > 0 ? ussF : ussR).add(g); });
         front.add(ussF); rear.add(ussR); this.register(id, 'dmp.uss', ussF); this.register(id, 'dmp.uss', ussR);
-        rear.add(box(0.012, 0.018, 0.16, dk, -0.236, 0.06, 0));
-        const enc = new THREE.Group(); [-1, 1].forEach((sd) => enc.add(zcyl(0.014, 0.008, mat(0x3a7bd5), -0.125, 0.048, sd * 0.1, 12))); rear.add(enc); this.register(id, 'dmp.enc', enc);
+        rear.add(box(0.012, 0.018, 0.16, dk, -0.232, 0.06, 0));
+        const enc = new THREE.Group(); [-1, 1].forEach((sd) => enc.add(zcyl(0.014, 0.008, mat(0x3a7bd5), -0.12, WR, sd * 0.1, 12))); rear.add(enc); this.register(id, 'dmp.enc', enc);
       }
       if (stage >= 3) {
-        const lid = new THREE.Group(); lid.position.set(0.035, 0.268, 0); lid.add(cyl(0.019, 0.019, 0.024, mat(0x222428))); lid.add(cyl(0.02, 0.02, 0.006, mat(0x3fa7d6, { emissive: 0x0b3346 })).translateY(0.003)); front.add(lid); this.register(id, 'dmp.lidar', lid);
-        const cam = new THREE.Group(); cam.position.set(0.077, 0.24, 0); cam.add(box(0.016, 0.016, 0.028, mat(0x2b2b2b))); const l = cyl(0.0055, 0.0055, 0.006, mat(0x0d3b66, { metalness: 0.6 })); l.rotation.z = Math.PI / 2; l.position.x = 0.009; cam.add(l); front.add(cam); this.register(id, 'dmp.cam', cam);
+        const lid = new THREE.Group(); lid.position.set(0.165, roofY + 0.012, 0); lid.add(cyl(0.019, 0.019, 0.024, mat(0x222428))); lid.add(cyl(0.02, 0.02, 0.006, mat(0x3fa7d6, { emissive: 0x0b3346 })).translateY(0.003)); front.add(lid); this.register(id, 'dmp.lidar', lid);
+        const cam = new THREE.Group(); cam.position.set(0.2, roofY - 0.006, 0); cam.add(box(0.016, 0.016, 0.028, mat(0x2b2b2b))); const l = cyl(0.0055, 0.0055, 0.006, mat(0x0d3b66, { metalness: 0.6 })); l.rotation.z = Math.PI / 2; l.position.x = 0.009; cam.add(l); front.add(cam); this.register(id, 'dmp.cam', cam);
         camMount = cam;
       }
       this.dyn.add(root);
-      return { root, front, rear, wheels, skip, load, cyls: [...tipCyl, ...steerCyl], camMount };
+      return { root, front, rear, wheels, skip, load, cyls: [...tipCyl, ...steerCyl], camMount, WR };
     }
 
+    // ---- Radlader (Fremdfahrzeug): Hubgerüst aus CAD-Daten (P-Kinematik), Fahrzeug knickgelenkt -----------
+    // Alle Maße in mm (Original), Umrechnung 1:12. Gelenkpunkte aus den Bohrungen der STL-Teile:
+    // Hubrahmen-Aufnahme: Hubarm (0,0), Hubzylinder (-42,-578), Kippzylinder (330,-130)
+    // Hubarm: Lager (0,0), Hubzylinder (1525,-53), Kipphebel (1722,460), Schaufel (2655,0)
+    // Kipphebel: Drehpunkt (0,0), Pendelstütze (633,0), Kippzylinder (-471,-266); Pendelstütze 774; Schaufel: Lager (0,0), Pendelstütze (0,375)
     buildForeign() {
-      const g = mat(0x4f9a3a), dk = mat(0x2d2f33);
-      const root = new THREE.Group();
-      root.add(box(0.22, 0.06, 0.15, g, -0.06, 0.09, 0));
-      root.add(box(0.14, 0.05, 0.13, g, 0.12, 0.085, 0));
-      root.add(box(0.09, 0.1, 0.1, mat(0x6fa3c7, { transparent: true, opacity: 0.6 }), -0.02, 0.17, 0), box(0.1, 0.01, 0.11, g, -0.02, 0.225, 0));
-      [-0.06, 0.06].forEach((z) => root.add(box(0.14, 0.02, 0.015, g, 0.22, 0.09, z)));
-      root.add(box(0.05, 0.06, 0.2, dk, 0.31, 0.06, 0));
+      const S = 1 / 12000, mm = (v) => v * S;
+      const grn = mat(0x4f9a3a, { roughness: 0.45, metalness: 0.15 }), dk = mat(0x2d2f33, { roughness: 0.7 }), gray = mat(0x55595f, { roughness: 0.6, metalness: 0.2 });
+      const bk = mat(0x3a3c40, { roughness: 0.55, metalness: 0.35 }), chrome = mat(0xdfe3e8, { metalness: 0.9, roughness: 0.15 }), tyre = mat(0x1b1c1e, { roughness: 0.95 });
+      const glass = mat(0x8fbad8, { transparent: true, opacity: 0.4, metalness: 0.4, roughness: 0.05, side: THREE.DoubleSide });
+      const P = { jointY: 600, pivX: 250, pivY: 1528, axF: 1450, axR: -1400, wr: 650, wz: 925, shift: -935 };
+      const cad = (name, m) => {
+        const d = ACS.WL_CAD && ACS.WL_CAD[name]; if (!d) return new THREE.Group();
+        const dec = (b, T) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new T(u.buffer); };
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from(dec(d.p, Int16Array), (v) => v * S), 3));
+        g.setIndex(new THREE.BufferAttribute(dec(d.i, d.i32 ? Uint32Array : Uint16Array), 1));
+        const gn = g.toNonIndexed(); gn.computeVertexNormals(); g.dispose();
+        if (m.side !== THREE.DoubleSide) { m.side = THREE.DoubleSide; m.shadowSide = THREE.FrontSide; }
+        const me = new THREE.Mesh(gn, m); me.castShadow = true; me.receiveShadow = true; return me;
+      };
+      const root = new THREE.Group(), body = new THREE.Group(); body.position.x = mm(P.shift); root.add(body);
+      const front = new THREE.Group(), rear = new THREE.Group(); body.add(front, rear);
+      const B = (parent, x0, x1, y0, y1, z0, z1, m) => { const b = box(mm(x1 - x0), mm(y1 - y0), mm(z1 - z0), m, mm((x0 + x1) / 2), mm((y0 + y1) / 2), mm((z0 + z1) / 2)); parent.add(b); return b; };
+      // Knickgelenk
+      B(body, -150, 150, 420, 780, -200, 200, dk);
       const wheels = [];
-      [0.12, -0.12].forEach((x) => [-1, 1].forEach((sd) => { const w = zcyl(0.05, 0.04, mat(0x1e1f21), x, 0.05, sd * 0.095, 16); root.add(w); wheels.push(w); }));
-      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), mat(0xffa500, { emissive: 0xff8800, emissiveIntensity: 0.6 })); beacon.position.set(-0.02, 0.24, 0); root.add(beacon);
+      const wheel = (parent, x, sd) => {
+        const g = new THREE.Group(); g.position.set(mm(x), mm(P.wr), sd * mm(P.wz));
+        const w = zcyl(mm(P.wr) - 0.003, mm(440), tyre, 0, 0, 0, 26); g.add(w);
+        for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2; [-1, 1].forEach((h) => { const l = box(0.005, mm(190), 0.009, tyre); l.position.set((mm(P.wr) - 0.002) * Math.cos(a + h * 0.09), h * mm(120), (mm(P.wr) - 0.002) * Math.sin(a + h * 0.09)); l.rotation.y = -(a + h * 0.09); w.add(l); }); }
+        g.add(zcyl(mm(380), mm(450), mat(0xe2b400, { metalness: 0.3 }), 0, 0, sd * 0.0005, 18), zcyl(mm(140), mm(470), steel0, 0, 0, sd * 0.0005, 10));
+        parent.add(g); wheels.push(w);
+      };
+      const steel0 = mat(0x8b9097, { metalness: 0.6, roughness: 0.35 });
+      // Vorderwagen: Rahmen, Achse, Kotflügel, Hubrahmen-Aufnahme (CAD)
+      B(front, 150, 1950, 420, 800, -560, 560, dk);
+      B(front, 1250, 1650, 500, 760, -700, 700, gray); // Achsbrücke
+      wheel(front, P.axF, -1); wheel(front, P.axF, 1);
+      [-1, 1].forEach((sd) => { B(front, P.axF - 520, P.axF + 520, 1340, 1380, sd * 700, sd * 1160, dk); });
+      [-1, 1].forEach((sd) => [-1, 1].forEach((fx) => { const l = box(mm(60), mm(120), mm(150), mat(0xfff3c4, { emissive: 0x665c33 }), mm(P.axF + fx * 0 + 300), mm(1420), sd * mm(800)); if (fx > 0) front.add(l); }));
+      const tower = new THREE.Group(); tower.position.set(mm(P.pivX), mm(P.pivY), 0); front.add(tower);
+      tower.add(cad('chassis_kinematik_ar250', grn));
+      // Hubarm mit Kipphebel, Pendelstütze und Schaufel (CAD)
+      const arm = new THREE.Group(); tower.add(arm); arm.add(cad('ausleger', grn));
+      const crank = new THREE.Group(); crank.position.set(mm(1722), mm(460), 0); arm.add(crank); crank.add(cad('kipp_link', grn));
+      const link = new THREE.Group(); arm.add(link); link.add(cad('pendelstuetze', bk));
+      const bucket = new THREE.Group(); bucket.position.set(mm(2655), 0, 0); arm.add(bucket); bucket.add(cad('schaufelaufnahme', bk));
+      // Hinterwagen: Rahmen, Achse, Kabine, Motorhaube, Gegengewicht
+      B(rear, -2150, -150, 420, 900, -600, 600, dk);
+      B(rear, -1600, -1200, 500, 760, -700, 700, gray);
+      wheel(rear, P.axR, -1); wheel(rear, P.axR, 1);
+      [-1, 1].forEach((sd) => { B(rear, P.axR - 520, P.axR + 450, 1340, 1380, sd * 700, sd * 1160, grn); B(rear, P.axR + 450, P.axR + 520, 900, 1360, sd * 700, sd * 1160, grn); });
+      const hood = profile([[-2250, 900], [-1250, 900], [-1250, 1820], [-1400, 1900], [-2150, 1880], [-2250, 1780]].map(([x, y]) => [mm(x), mm(y)]), mm(1120), grn); rear.add(hood);
+      B(rear, -2300, -2150, 450, 1350, -720, 720, gray); // Gegengewicht
+      for (let k = 0; k < 6; k++) B(rear, -2262, -2252, 1300 + k * 80, 1340 + k * 80, -400, 400, dk); // Kühlergrill
+      [-1, 1].forEach((sd) => B(rear, -2310, -2290, 1150, 1250, sd * 520, sd * 650, mat(0xd23b2a, { emissive: 0x400000 })));
+      B(rear, -2100, -1900, 1880, 1900, -500, 500, dk);
+      rear.add(cyl(mm(55), mm(65), mm(450), dk).translateX(mm(-1700)).translateY(mm(2100)).translateZ(mm(380))); // Auspuff
+      const cab = new THREE.Group(); rear.add(cab);
+      B(cab, -1300, -250, 900, 1250, -620, 620, dk);
+      cab.add(profile([[-1300, 1250], [-250, 1250], [-200, 2650], [-1250, 2650]].map(([x, y]) => [mm(x), mm(y)]), mm(1180), glass));
+      [-1, 1].forEach((sd) => {
+        [[-1300, 1250, -1250, 2650], [-250, 1250, -200, 2650], [-780, 1250, -760, 2650]].forEach(([ax, ay, bx, by]) => { const p = linkBox(mm(60), mm(60), dk); p.position.z = sd * mm(600); setLink(p, mm(ax), mm(ay), mm(bx), mm(by)); cab.add(p); });
+      });
+      B(cab, -1350, -150, 2650, 2760, -680, 680, dk);
+      B(cab, -1000, -700, 1250, 1650, -250, 250, dk); // Sitz
+      const bea = cyl(mm(70), mm(80), mm(120), mat(0xffa500, { emissive: 0xff8800, emissiveIntensity: 0.6 }), 10); bea.position.set(mm(-1100), mm(2820), mm(-400)); cab.add(bea);
+      [-1, 1].forEach((sd) => B(cab, -260, -230, 2200, 2500, sd * 760, sd * 830, dk)); // Spiegel
+      // Hydraulikzylinder: zwei Hubzylinder, ein Kippzylinder
+      const cylG = new THREE.Group(); this.dyn.add(cylG);
+      const anc = (parent, x, y, z = 0) => { const o = new THREE.Object3D(); o.position.set(mm(x), mm(y), mm(z)); parent.add(o); return o; };
+      const mkc = (A, Bp, r, bl) => { const b = cyl(mm(r), mm(r), 1, grn, 12), rd = cyl(mm(r * 0.55), mm(r * 0.55), 1, chrome, 10); cylG.add(b, rd); return { A, B: Bp, barrel: b, rod: rd, barrelLen: mm(bl) }; };
+      const cyls = [
+        ...[-430, 430].map((z) => mkc(anc(tower, -42, -578, z), anc(arm, 1525, -53, z), 85, 1000)),
+        mkc(anc(tower, 330, -130), (this._wlD = anc(arm, 0, 0)), 95, 700),
+      ];
+      const beacon = bea;
       this.dyn.add(root); this.register('veh', 'veh.body', root);
-      return { root, wheels, beacon };
+      return { root, front, rear, wheels, beacon, arm, crank, link, bucket, cyls, D: this._wlD, wr: mm(P.wr), lastTh: null, gam: 0, lift: -0.39, tilt: 0.5 };
+    }
+    // P-Kinematik lösen: Hubwinkel alpha (Arm), Schaufelwinkel tilt (gegen Horizontale) → Kipphebel, Pendelstütze
+    poseLoader(F, alpha, tilt) {
+      const S = 1 / 12000, beta = tilt - alpha;
+      F.arm.rotation.z = alpha; F.bucket.rotation.z = beta;
+      const Bx = 2655 - 375 * Math.sin(beta), By = 375 * Math.cos(beta), Kx = 1722, Ky = 460, r1 = 633, r2 = 774;
+      const dx = Bx - Kx, dy = By - Ky, d = Math.hypot(dx, dy), a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+      const mx = Kx + (a * dx) / d, my = Ky + (a * dy) / d, Ex = mx - (h * dy) / d, Ey = my + (h * dx) / d; // obere Lösung
+      const phi = Math.atan2(Ey - Ky, Ex - Kx); F.crank.rotation.z = phi;
+      F.link.position.set(Ex * S, Ey * S, 0); F.link.rotation.z = Math.atan2(By - Ey, Bx - Ex);
+      const c = Math.cos(phi), s = Math.sin(phi); F.D.position.set((Kx + -471 * c + 266 * s) * S, (Ky + -471 * s - 266 * c) * S, 0);
     }
 
     buildDrone() {
@@ -577,9 +720,9 @@
       // Löffelumlenkung: Gelenkpunkt J aus zwei Kreisen (Schwinge um S, Lasche um C)
       const a3 = e.q[3], c3 = Math.cos(a3), s3 = Math.sin(a3), S = X.linkS, L2 = G.L2;
       const C = { x: L2 + X.linkC.x * c3 - X.linkC.y * s3, y: X.linkC.x * s3 + X.linkC.y * c3 };
-      const dx = C.x - S.x, dy = C.y - S.y, d = Math.hypot(dx, dy) || 1e-6, h = Math.sqrt(Math.max(0, X.linkR * X.linkR - (d / 2) ** 2));
-      const J = { x: S.x + dx / 2 - (dy / d) * h, y: S.y + dy / 2 + (dx / d) * h };
-      X.rockers.forEach((m) => setLink(m, S.x, S.y, J.x, J.y)); setLink(X.hlink, J.x, J.y, C.x, C.y);
+      const dx = C.x - S.x, dy = C.y - S.y, d = Math.hypot(dx, dy) || 1e-6, [r1, r2] = X.linkR, aa = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r1 * r1 - aa * aa));
+      const J = { x: S.x + (aa * dx) / d - (dy / d) * h, y: S.y + (aa * dy) / d + (dx / d) * h };
+      X.rockers.forEach((m) => setLink(m, S.x, S.y, J.x, J.y)); X.hlink.forEach((m) => setLink(m, J.x, J.y, C.x, C.y));
       X.jPin.position.set(J.x, J.y, 0); X.jAnchor.position.set(J.x, J.y, 0);
       if (this.excImuLink) { this.excImuLink.position.set((S.x + J.x) / 2, (S.y + J.y) / 2 + 0.006, 0.027); this.excImuLink.rotation.z = Math.atan2(J.y - S.y, J.x - S.x); }
       // Ketten (nur bei Fahrt)
@@ -591,13 +734,26 @@
         D.root.position.set(dd.x, 0, dd.z); D.root.rotation.y = -dd.th;
         const gam = 2 * Math.atan(Math.tan(dd.steer) / 2); // Knickwinkel
         D.front.rotation.y = -gam / 2; D.rear.rotation.y = gam / 2;
-        D.wheels.forEach((w) => (w.rotation.y -= (dd.v * dt) / 0.048));
+        D.wheels.forEach((w) => (w.rotation.y -= (dd.v * dt) / D.WR));
         D.skip.rotation.z = dd.tip * 1.05;
-        D.load.visible = dd.load > 0.05; const fl = Math.min(1, dd.load / DM.CAP); D.load.scale.set(0.6 + 0.55 * fl, 0.15 + 0.4 * fl, 0.6 + 0.45 * fl); D.load.position.y = 0.01 + 0.03 * fl;
+        D.load.visible = dd.load > 0.05; const fl = Math.min(1, dd.load / DM.CAP); D.load.scale.set(0.55 + 0.45 * fl, 0.15 + 0.45 * fl, 0.6 + 0.45 * fl); D.load.position.y = 0.02 + 0.045 * fl;
         D.root.updateMatrixWorld(true);
         D.cyls.forEach((c) => this.placeCyl(c.A.getWorldPosition(V3()), c.B.getWorldPosition(V3()), c.barrel, c.rod, c.barrelLen));
       }
-      if (this.f3) { const fv = sim.foreign; this.f3.root.position.set(fv.x, 0, fv.z); this.f3.root.rotation.y = -fv.th; this.f3.wheels.forEach((w) => (w.rotation.y -= (fv.v * dt) / 0.05)); this.f3.beacon.material.emissiveIntensity = 0.3 + 0.7 * (Math.sin(sim.t * 8) > 0 ? 1 : 0); }
+      if (this.f3) {
+        const fv = sim.foreign, F = this.f3; F.root.position.set(fv.x, 0, fv.z); F.root.rotation.y = -fv.th;
+        F.wheels.forEach((w) => (w.rotation.y -= (fv.v * dt) / F.wr));
+        F.beacon.material.emissiveIntensity = 0.3 + 0.7 * (Math.sin(sim.t * 8) > 0 ? 1 : 0);
+        // Knickwinkel aus Gierrate: gamma = 2·atan(L·omega / (2·v)), Radstand L = 2,85 m
+        if (dt && F.lastTh != null && Math.abs(fv.v) > 0.02) { const om = ACS.wrap(fv.th - F.lastTh) / dt, g = 2 * Math.atan((0.2375 * om) / (2 * fv.v)); F.gam += (ACS.clamp(g, -0.7, 0.7) - F.gam) * Math.min(1, dt * 4); }
+        F.lastTh = fv.th; F.front.rotation.y = -F.gam / 2; F.rear.rotation.y = F.gam / 2;
+        // Hubgerüst: Fahrt = Transportstellung, Halt = Schaufel abgesenkt
+        const moving = Math.abs(fv.v) > 0.01, k = Math.min(1, (dt || 0) * 0.8);
+        F.lift += ((moving ? -0.39 : -0.53) - F.lift) * k; F.tilt += ((moving ? 0.5 : 0.02) - F.tilt) * k;
+        this.poseLoader(F, F.lift, F.tilt);
+        F.root.updateMatrixWorld(true);
+        F.cyls.forEach((c) => this.placeCyl(c.A.getWorldPosition(V3()), c.B.getWorldPosition(V3()), c.barrel, c.rod, c.barrelLen));
+      }
       if (this.dr3) {
         const dr = sim.drone, R = this.dr3; R.root.position.set(dr.x, dr.y, dr.z);
         const fwd = dr.vx * Math.cos(dr.yaw) + dr.vz * Math.sin(dr.yaw), side = -dr.vx * Math.sin(dr.yaw) + dr.vz * Math.cos(dr.yaw);

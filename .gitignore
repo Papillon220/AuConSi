@@ -8,3 +8,7 @@ desktop.ini
 
 # Persönliche Unterlagen (nicht Teil der App)
 *.pdf
+
+# Referenzfotos und Original-CAD-Daten (Rechte ungeklärt; die App nutzt nur js/wl_cad.js)
+images/
+CAD_Wheelloader/

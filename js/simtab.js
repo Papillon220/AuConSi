@@ -324,7 +324,7 @@
     const e = sim.exc; veh(e.x, e.z, e.th, 0.36, 0.3, '#d9a400', 'B');
     const tip = sim.tipWorld(); ctx.strokeStyle = '#d9a400'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(e.x), Z(e.z)); ctx.lineTo(X(tip.x), Z(tip.z)); ctx.stroke();
     sim.dumpers.forEach((d) => veh(d.x, d.z, d.th, 0.47, 0.2, d.id === 'd1' ? '#e8772e' : '#3f86c9', d.id === 'd1' ? 'D1' : 'D2'));
-    if (sim.foreign) veh(sim.foreign.x, sim.foreign.z, sim.foreign.th, 0.46, 0.2, '#4f9a3a', 'R');
+    if (sim.foreign) veh(sim.foreign.x, sim.foreign.z, sim.foreign.th, 0.53, 0.2, '#4f9a3a', 'R');
     if (sim.drone) { const dr = sim.drone; ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(dr.x), Z(dr.z), 6, 0, 7); ctx.stroke(); }
   }
 
