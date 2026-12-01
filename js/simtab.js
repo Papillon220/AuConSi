@@ -260,7 +260,7 @@
     const st = ACS.STAGES[stage];
     let s = `Stufe ${stage} · ${st.short}   t = ${Math.floor(sim.t / 60)}:${String(Math.floor(sim.t % 60)).padStart(2, '0')}${paused ? '  ⏸' : ''}\n`;
     s += `Bagger: φ ${deg(e.q[0])}°  Ausleger ${deg(e.q[1])}°  Stiel ${deg(e.q[2])}°  Löffel ${deg(e.q[3])}°`;
-    if (sim.caps.imu) s += '  (MM7.10)';
+    if (sim.caps.imu) s += '  (IMU)';
     if (sim.estop) s += '\n⛔ NOT-HALT';
     else if (sim.wifiDown) s += '\n⚠ WLAN gestört – sicherer Halt';
     $('#smHud').textContent = s;

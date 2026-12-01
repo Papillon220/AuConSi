@@ -29,6 +29,34 @@
   const demo = { on: false, t: 0, seen: new Set(), queue: [], shown: 0, lastEnd: 0, started: false, script: {}, orbit: 0.6, resumeCam: false, finale: null, done: new Set() };
 
   // ---------------------------------------------------------------------------
+  // Projektphasen aus der abgeleiteten Zeitplanung (Vorarbeit bzw. geplante Förderphase)
+  const PRJ = ACS.AU_PROJECT, SCH = ACS.Plan.schedule();
+  const FUND0 = ACS.parseDate(PRJ.fundStart), FUND1 = ACS.parseDate(PRJ.fundEnd), START = ACS.parseDate(PRJ.start);
+  const PRE_END = new Date(FUND0.getTime() - 864e5);
+  const mmyy = (d) => `${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  const phaseOf = (a, b) => (b <= FUND0 ? 'pre' : a >= FUND0 ? 'fund' : 'mix');
+  const taskPhase = (id) => { const t = SCH.tasks[id]; return phaseOf(t.start, t.end); };
+  const stagePhase = (s) => { const t = SCH.stages[s]; return phaseOf(t.start, t.end); };
+  const PHASE_TXT = { pre: PRJ.pre.name, fund: PRJ.fund.name, mix: `${PRJ.pre.name} → Förderphase` };
+  function phaseLine(s) {
+    const ph = stagePhase(s), t = SCH.stages[s];
+    const fin = ph === 'pre' ? `Vorarbeit ${PRJ.pre.fin}.` : ph === 'fund' ? 'Umsetzung in der geplanten Förderphase.' : `Bis ${mmyy(PRE_END)} Vorarbeit ${PRJ.pre.fin}; Abschluss in der geplanten Förderphase.`;
+    return `<div class="st-phase ph-${ph}"><span class="ph-tag">${esc(PHASE_TXT[ph])}</span><span class="ph-when">${mmyy(t.start)} – ${mmyy(t.end)}</span><span class="ph-fin">${esc(fin)}</span></div>`;
+  }
+  // Zeitstrahl: Vorarbeit | Förderphase mit den Ausbaustufen
+  function renderTimeline() {
+    const t0 = START.getTime(), t1 = FUND1.getTime(), X = (d) => ((d.getTime() - t0) / (t1 - t0)) * 100;
+    const bars = STAGE_IDS.map((s) => { const t = SCH.stages[s]; return `<i class="tl-st" data-stage="${s}" style="left:${X(t.start)}%;width:${Math.max(1.5, X(t.end) - X(t.start))}%;top:${2 + s * 5}px" title="${ACS.STAGES[s].key} ${esc(ACS.STAGES[s].short)}: ${mmyy(t.start)} – ${mmyy(t.end)}"></i>`; }).join('');
+    const after = SCH.end < FUND1 ? `<i class="tl-after" style="left:${X(SCH.end)}%;width:${100 - X(SCH.end)}%" title="${esc(PRJ.after.name)}: ${esc(PRJ.after.text)}"></i>` : '';
+    $('#auTimeline').innerHTML = `<div class="tl-bar">
+        <div class="tl-pre" style="width:${X(FUND0)}%"><b>${esc(PRJ.pre.name)}</b><span>${mmyy(START)} – ${mmyy(PRE_END)}</span></div>
+        <div class="tl-fund" style="width:${100 - X(FUND0)}%"><b>${esc(PRJ.fund.name)}</b><span>${mmyy(FUND0)} – ${mmyy(FUND1)}</span></div>
+      </div>
+      <div class="tl-stages">${bars}${after}</div>
+      <div class="tl-legend"><span><i class="sw-pre"></i>${esc(PRJ.pre.name)}: duale Partner, Eigenmittel der Studiengänge</span><span><i class="sw-st"></i>Ausbaustufen S0–S5</span><span><i class="sw-after"></i>${esc(PRJ.after.name)}</span></div>`;
+  }
+
+  // ---------------------------------------------------------------------------
   // Linke Spalte: Ausbaustufen mit Aufgaben und Kompetenzen
   function renderStageList() {
     $('#auStageList').innerHTML = ACS.STAGES.map((st) => {
@@ -37,11 +65,12 @@
       const comp = (ACS.COMPETENCES[st.id] || []).map(([k, v]) => `<div><b>${esc(k)}</b> – ${esc(v)}</div>`).join('');
       return `<li class="st" data-stage="${st.id}">
         <div class="st-head"><span class="st-key">${st.key}</span><span class="st-title">${esc(st.title)}</span></div>
+        ${phaseLine(st.id)}
         <p class="st-lead">${esc(au.lead)}</p>
         <div class="lvc">${au.lv.map((id) => lvBadge(id)).join('')}</div>
         <div class="st-body">
           <div class="st-sub">Aufgaben</div>
-          <ul class="st-tasks">${tasks.map((t) => `<li data-task="${t.id}"><span class="type-badge t-${t.type}">${esc(ACS.TASK_TYPES[t.type])}</span><span>${esc(t.title)}${ACS.isPartnerTask(t) ? '<i class="pt-badge" title="Leitung durch einen dualen Partner">Partner</i>' : ''}</span></li>`).join('')}</ul>
+          <ul class="st-tasks">${tasks.map((t) => `<li data-task="${t.id}"><span class="type-badge t-${t.type}">${esc(ACS.TASK_TYPES[t.type])}</span><span>${esc(t.title)}${ACS.isPartnerTask(t) ? '<i class="pt-badge" title="Leitung durch einen dualen Partner">Partner</i>' : ''}${stagePhase(st.id) === 'mix' ? `<i class="tph ph-${taskPhase(t.id)}" title="${mmyy(SCH.tasks[t.id].start)} – ${mmyy(SCH.tasks[t.id].end)}">${esc(PHASE_TXT[taskPhase(t.id)])}</i>` : ''}</span></li>`).join('')}</ul>
           <div class="st-partner"><span>Duale Partner</span>${esc(au.partner)}</div>
           <div class="st-sub">Kompetenzen</div>
           <div class="st-comp">${comp}</div>
@@ -62,6 +91,7 @@
       $$('.lvb', el).forEach((b) => { b.classList.toggle('hot', act && hotLv.includes(b.dataset.lv)); b.classList.toggle('sel', b.dataset.lv === selLv); });
       $$('.st-tasks li', el).forEach((li) => li.classList.toggle('hot', act && hotTasks.includes(li.dataset.task)));
     });
+    $$('#auTimeline .tl-st').forEach((el) => el.classList.toggle('active', Number(el.dataset.stage) === stage));
     const a = $(`#auStageList .st[data-stage="${stage}"]`);
     if (a && demo.on) a.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     $('#auExpand').textContent = expandAll ? 'Nur aktive Stufe' : 'Alle aufklappen';
@@ -96,7 +126,7 @@
   function renderMatrix() {
     const head = STAGE_IDS.map((s) => `<th title="${esc(ACS.STAGES[s].title)}">${ACS.STAGES[s].key}<br>${esc(ACS.STAGES[s].short)}</th>`).join('');
     const rows = ACS.LV.map((l) => `<tr><td><b>${esc(l.code)}</b> ${esc(l.name)}</td>${STAGE_IDS.map((s) => `<td class="${ACS.AU_STAGES[s].lv.includes(l.id) ? 'on' : ''}"></td>`).join('')}<td>${stagesOf(l.id).length}</td></tr>`).join('');
-    const foot = `<tr><td>Lehrveranstaltungen je Stufe</td>${STAGE_IDS.map((s) => `<td>${ACS.AU_STAGES[s].lv.length}</td>`).join('')}<td></td></tr><tr class="mx-p"><td>Teilprojekte unter Leitung dualer Partner</td>${STAGE_IDS.map((s) => `<td>${ACS.TASKS.filter((t) => t.stage === s && t.type !== 'BE' && ACS.isPartnerTask(t)).length}</td>`).join('')}<td></td></tr>`;
+    const foot = `<tr><td>Lehrveranstaltungen je Stufe</td>${STAGE_IDS.map((s) => `<td>${ACS.AU_STAGES[s].lv.length}</td>`).join('')}<td></td></tr><tr class="mx-ph"><td>Projektphase</td>${STAGE_IDS.map((s) => `<td class="ph-${stagePhase(s)}">${esc(PHASE_TXT[stagePhase(s)])}<br><small>${mmyy(SCH.stages[s].start)} – ${mmyy(SCH.stages[s].end)}</small></td>`).join('')}<td></td></tr><tr class="mx-p"><td>Teilprojekte unter Leitung dualer Partner</td>${STAGE_IDS.map((s) => `<td>${ACS.TASKS.filter((t) => t.stage === s && t.type !== 'BE' && ACS.isPartnerTask(t)).length}</td>`).join('')}<td></td></tr>`;
     $('#auMatrixBody').innerHTML = `<table class="mx"><thead><tr><th></th>${head}<th>Stufen</th></tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table>`;
   }
 
@@ -161,7 +191,7 @@
     const f = focusOffset(veh); tweenTo(f.p, f.t, 1.2);
     const steps = (ACS.AU_DEMO[stage] || { steps: [] }).steps;
     demo.shown++;
-    $('#auStepTag').textContent = `${ACS.STAGES[stage].key} · Schritt ${demo.shown} von ${steps.length}`;
+    $('#auStepTag').textContent = `${ACS.STAGES[stage].key} · ${PHASE_TXT[stagePhase(stage)]} · Schritt ${demo.shown} von ${steps.length}`;
     $('#auStepWho').textContent = def.who || '';
     $('#auStepTitle').textContent = def.title;
     $('#auStepCap').textContent = def.caption;
@@ -247,7 +277,7 @@
     demo.resumeCam = true;
     const st = ACS.STAGES[s], intro = $('#auIntro');
     intro.hidden = true; void intro.offsetWidth;
-    intro.innerHTML = `<div class="ik">Ausbaustufe ${st.id}</div><div class="it">${esc(st.title)}</div>`;
+    intro.innerHTML = `<div class="ik">Ausbaustufe ${st.id} · ${esc(PHASE_TXT[stagePhase(s)])} · ${mmyy(SCH.stages[s].start)} – ${mmyy(SCH.stages[s].end)}</div><div class="it">${esc(st.title)}</div>`;
     intro.hidden = false;
   }
   function nextDemoStage(dir = 1) {
@@ -291,6 +321,7 @@
         <div><b>${cnt('SA') + cnt('PR')}</b><span>Studien- und Projektarbeiten</span></div>
         <div><b>${tasks.filter(ACS.isPartnerTask).length}</b><span>unter Leitung dualer Partner</span></div>
       </div>
+      <div class="af-phase"><span>${esc(PRJ.pre.name)} ${mmyy(START)} – ${mmyy(PRE_END)}</span> ${esc(PRJ.pre.fin)} · <span>${esc(PRJ.fund.name)} ${mmyy(FUND0)} – ${mmyy(FUND1)}</span> Abschluss ${STAGE_IDS.filter((s) => stagePhase(s) !== 'pre').map((s) => ACS.STAGES[s].key).join(', ')}, ${esc(PRJ.after.name)}</div>
       <div class="af-partner"><span>Duale Partner</span><div>${ACS.AU_PARTNER.points.map(([k]) => esc(k)).join(' · ')}</div></div>
       <div class="af-foot">Klick oder Leertaste: Demo beenden · startet sonst nach 30 s neu</div>
     </div>`;
@@ -383,7 +414,7 @@
   window.addEventListener('DOMContentLoaded', () => {
     $$('.version').forEach((el) => (el.textContent = ACS.VERSION));
     showLastModified();
-    renderStageList(); renderLvList(); renderMatrix();
+    renderTimeline(); renderStageList(); renderLvList(); renderMatrix();
     applyTheme(document.documentElement.dataset.theme || 'auto');
     $('#themeBtn').addEventListener('click', () => {
       const cur = document.documentElement.dataset.theme || 'auto';

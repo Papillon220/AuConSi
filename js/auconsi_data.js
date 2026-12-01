@@ -173,12 +173,18 @@
   // Teilprojekte, die ein dualer Partner leitet (lead in js/data.js)
   ACS.isPartnerTask = (t) => t.lead && t.lead !== 'dhbw';
 
-  // Herstellerneutrale Bezeichnungen auf dieser Seite (js/data.js bleibt für AutoConSim unverändert)
-  Object.assign(ACS.COMP3D['exc.imu'], { name: 'Inertialsensoren (IMU)', text: 'IMUs an Oberwagen, Ausleger, Stiel und Löffelumlenkung: Neigung und Drehrate über CAN → Gelenkwinkel per Sensorfusion.' });
-  Object.assign(ACS.COMP3D['dmp.imu'], { name: 'Inertialsensor (IMU)' });
-  ACS.TASKS.forEach((t) => { t.title = t.title.replace(/MM7\.10/g, 'IMU'); t.desc = t.desc.replace(/ über Rexroth| – mit Unterstützung von Rexroth/g, '').replace(/MM7\.10/g, 'IMU'); });
-  ACS.COMPETENCES[2][0][1] = 'IMU, Drehgeber, Ultraschall, Drucksensoren';
-  ACS.TASKS.find((t) => t.id === 'T2.1').title = 'Lageschätzung mit IMUs über CAN';
+  // ---------------------------------------------------------------------------
+  // Projektphasen: Start Mai 2027; alles vor dem Förderbeginn ist Vorarbeit
+  // (duale Partner, Eigenmittel der Studiengänge), danach die geplante Förderphase
+  // ---------------------------------------------------------------------------
+  ACS.AU_PROJECT = {
+    start: '2027-05-03', fundStart: '2028-04-01', fundEnd: '2030-03-31',
+    pre: { name: 'Vorarbeit', fin: 'in Zusammenarbeit mit dualen Partnern und aus Eigenmitteln der Studiengänge' },
+    fund: { name: 'Förderphase (geplant)' },
+    after: { name: 'Zweite Kohorte, Evaluation & Transfer', text: 'Die nächste Kohorte durchläuft alle Ausbaustufen mit dem überarbeiteten Konzept; Auswertung, Veröffentlichung und Übertragung auf andere Studiengänge und Standorte.' },
+  };
+  // Die Zeitplanung folgt fest den Vorgaben aus js/data.js (lokale Änderungen aus AutoConSim gelten hier nicht)
+  ACS.Plan.o = { comp: {}, task: {}, stage: {}, start: ACS.AU_PROJECT.start, budget: 0 };
 
   // Abschlussbild der Demo
   ACS.AU_FINALE = {

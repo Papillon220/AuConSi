@@ -46,14 +46,14 @@
           <li><b>1:12</b><span>Maßstab, hydraulisch aktuiert</span></li>
           <li><b>Jetson Orin Nano</b><span>auf jeder Maschine</span></li>
           <li><b>MATLAB/Simulink + ROS2</b><span>modellbasierte Entwicklung</span></li>
-          <li><b>MM7.10 · Ultraschall · Kamera · Lidar</b><span>Sensorik</span></li>
+          <li><b>IMU · Ultraschall · Kamera · Lidar</b><span>Sensorik</span></li>
           <li><b>WLAN · ROS2/DDS</b><span>Vernetzung aller Maschinen</span></li>
         </ul>
       </div>
 
       <div class="ov-bar">
         <div class="ov-ctl"><span class="ctl-lbl">Lead anzeigen</span>
-          <div class="seg" id="ovLeadSeg"><button data-lead="all" class="active">Alle</button><button data-lead="dhbw">DHBW</button><button data-lead="rexroth">Bosch Rexroth AG</button><button data-lead="other">weitere</button></div>
+          <div class="seg" id="ovLeadSeg"><button data-lead="all" class="active">Alle</button><button data-lead="dhbw">DHBW</button><button data-lead="partner">Duale Partner</button><button data-lead="other">weitere</button></div>
         </div>
         <label class="inline-sel">Projektstart <input type="date" id="ovStart"></label>
         <label class="inline-sel">Budget € <input type="number" id="ovBudget" min="0" step="1000" class="w-num"></label>
@@ -90,7 +90,7 @@
       <div class="card">
         <div class="card-head"><h3>Timeline (abgeleitet aus Dauern und Abhängigkeiten)</h3><span class="muted" id="ovGanttInfo"></span></div>
         <div class="legend">
-          <span><i class="sw box" style="--c:var(--lead-dhbw)"></i>DHBW</span><span><i class="sw box" style="--c:var(--lead-rexroth)"></i>Bosch Rexroth AG</span><span><i class="sw box" style="--c:var(--lead-other)"></i>weitere</span>
+          <span><i class="sw box" style="--c:var(--lead-dhbw)"></i>DHBW</span><span><i class="sw box" style="--c:var(--lead-partner)"></i>Duale Partner</span><span><i class="sw box" style="--c:var(--lead-other)"></i>weitere</span>
           <span><i class="sw box hatch"></i>Beschaffung</span><span><i class="sw box crit"></i>kritischer Pfad</span>
         </div>
         <div class="gantt-wrap" id="ovGantt"></div>

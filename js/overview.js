@@ -132,9 +132,9 @@
     { x: 300, y: 8, w: 400, h: 142, title: 'Command Center (PC-Arbeitsplatz)', st: 0, lines: [['Lagebild, Karte, Kamerabilder', 0], ['Not-Halt & Eingriff / Übernahme', 0], ['Teleoperation per Gamepad', 1], ['Simulink-Modelle · Digital Twin', 1], ['Missions- & Flottenmanager', 4], ['Baustellenkarte & Mengenbilanz', 5]] },
     { x: 20, y: 22, w: 230, h: 70, title: 'Deckenkameras', st: 0, lines: [['AprilTag-Ground-Truth', 0], ['Validierung der Lokalisierung', 0]] },
     { x: 750, y: 22, w: 230, h: 70, title: 'Entwicklung', st: 0, lines: [['MATLAB/Simulink → Codegenerierung', 1], ['ROS2-Pakete, Git, CI', 0]] },
-    { x: 14, y: 210, w: 228, h: 160, title: 'Raupenbagger 1:12', st: 1, lines: [['Jetson Orin Nano · ROS2', 1], ['µC + Proportionalventile', 1], ['Pumpe, Zylinder, Drehwerk', 1], ['4× MM7.10 + Drehgeber', 2], ['Drucksensoren', 2], ['RGB-D-Kamera + 3D-Lidar', 3]] },
-    { x: 254, y: 210, w: 228, h: 160, title: 'Dumper 1', st: 1, lines: [['Jetson Orin Nano · ROS2', 1], ['µC, Fahrantrieb, Kippzylinder', 1], ['MM7.10 + Radencoder', 2], ['6× Ultraschall', 2], ['2D-Lidar + Kamera', 3], ['Nav2 · Kollisionsvermeidung', 4]] },
-    { x: 494, y: 210, w: 228, h: 160, title: 'Dumper 2', st: 4, lines: [['Jetson Orin Nano · ROS2', 4], ['MM7.10, Radencoder, Ultraschall', 4], ['2D-Lidar + Kamera', 4], ['V2V-Absichten über DDS', 4]] },
+    { x: 14, y: 210, w: 228, h: 160, title: 'Raupenbagger 1:12', st: 1, lines: [['Jetson Orin Nano · ROS2', 1], ['µC + Proportionalventile', 1], ['Pumpe, Zylinder, Drehwerk', 1], ['4× IMU + Drehgeber', 2], ['Drucksensoren', 2], ['RGB-D-Kamera + 3D-Lidar', 3]] },
+    { x: 254, y: 210, w: 228, h: 160, title: 'Dumper 1', st: 1, lines: [['Jetson Orin Nano · ROS2', 1], ['µC, Fahrantrieb, Kippzylinder', 1], ['IMU + Radencoder', 2], ['6× Ultraschall', 2], ['2D-Lidar + Kamera', 3], ['Nav2 · Kollisionsvermeidung', 4]] },
+    { x: 494, y: 210, w: 228, h: 160, title: 'Dumper 2', st: 4, lines: [['Jetson Orin Nano · ROS2', 4], ['IMU, Radencoder, Ultraschall', 4], ['2D-Lidar + Kamera', 4], ['V2V-Absichten über DDS', 4]] },
     { x: 734, y: 210, w: 120, h: 160, title: 'Drohne', st: 5, lines: [['Flugregler', 5], ['Companion', 5], ['Kamera', 5], ['Geofence', 5]] },
     { x: 866, y: 210, w: 120, h: 160, title: 'Radlader', st: 4, dashed: true, lines: [['nicht vernetzt', 4], ['Fernsteuerung', 4], ['wird per Lidar', 4], ['erkannt', 4]] },
   ];

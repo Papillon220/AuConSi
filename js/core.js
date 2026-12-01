@@ -9,7 +9,7 @@
   // Partner, die eine Komponente / ein Teilprojekt / eine Ausbaustufe verantworten
   ACS.LEADS = [
     { id: 'dhbw', name: 'DHBW', long: 'Duale Hochschule Baden-Württemberg', cssVar: '--lead-dhbw' },
-    { id: 'rexroth', name: 'Bosch Rexroth AG', long: 'Bosch Rexroth AG (dualer Partner)', cssVar: '--lead-rexroth' },
+    { id: 'partner', name: 'Duale Partner', long: 'Duale Partner (Industrieunternehmen der Studierenden)', cssVar: '--lead-partner' },
     { id: 'other', name: 'weitere', long: 'weitere Partner (Hersteller, Sponsoren, Hochschulen)', cssVar: '--lead-other' },
   ];
   ACS.leadName = (id) => (ACS.LEADS.find((l) => l.id === id) || ACS.LEADS[0]).name;
