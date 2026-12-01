@@ -23,6 +23,18 @@ Ein hydraulischer Raupenbagger und autonome Dumper im Maßstab 1:12 arbeiten auf
   - „Komponenten an Bord“: Maus darüber hebt das Bauteil im Modell hervor, Klick erklärt es.
   - **Demo**: „▶ Demo Stufe n“ zeigt den Betrieb einer Stufe; „▶ Demo“ in der Kopfzeile läuft alle Stufen nacheinander durch. Bei bestimmten Ereignissen friert die Simulation ein, die beteiligten Komponenten werden hervorgehoben und beschrieben (Klick oder Leertaste: weiter, Esc: Ende).
 
+## AuConSi – Automated Construction Site (`auconsi.html`)
+
+„AuConSi – Automated Construction Site“: Labor für vernetzte und projektbasierte Lehre. Variante für Präsentationen und Förderanträge zu innovativer Lehre. Sie zeigt, wie das Labor elf Lehrveranstaltungen verknüpft: Simulationstechnik, Model-based Systems Engineering (MBSE), Regelungstechnik, Robotik, Automationssysteme, Bussysteme, KI / Machine Learning, Projektmanagement, Elektronik, Microcomputertechnik (MCT) und Messtechnik.
+
+- **Links**: Ausbaustufen S0–S5 mit Titel, Aufgaben (Teilprojekte), Kompetenzen, Ergebnis und Kürzeln der beteiligten Lehrveranstaltungen. Klick auf eine Stufe lädt sie in die Simulation.
+- **Mitte**: 3D-Simulation der jeweiligen Stufe mit Kamerafenstern.
+- **Rechts**: Lehrveranstaltungen mit Beteiligung je Stufe (0–5) und Beitrag des Labors; „Matrix“ zeigt Stufen × Lehrveranstaltungen.
+- **Duale Partner**: je Stufe ein Kasten mit dem Beitrag der Partner, Kennzeichnung „Partner“ an Teilprojekten unter Leitung eines dualen Partners, Karte „Duale Partner wirken mit“ rechts, Partnerzeile in Demo-Schritten, Matrix und Abschlussbild. Sensoren werden herstellerneutral als IMU bezeichnet (nur in AuConSi; `js/data.js` bleibt für AutoConSim unverändert).
+- **▶ Demo**: läuft S0 → S5 ab und hebt die Stufe links hervor. Bei passenden Ereignissen hält die Simulation an: Bauteile werden im Modell markiert, eine Karte erklärt das Fahrzeug, die **zu entwickelnde Funktion** und die beteiligten Lehrveranstaltungen (links und rechts mit hervorgehoben). Zwischen den Schritten läuft die Simulation im Zeitraffer. Am Ende fasst ein Abschlussbild alles zusammen. Leertaste/Klick: weiter, →/←: nächste/vorige Stufe, Esc: Ende.
+- Direktlinks: `auconsi.html#demo` (Demo ab S0), `#demo3` (Demo ab S3), `#s2` (Stufe 2).
+- Inhalte: `js/auconsi_data.js` (Lehrveranstaltungen, Zuordnung zu den Stufen, Demo-Drehbuch); Stufen, Teilprojekte und Kompetenzen kommen aus `js/data.js`.
+
 ## Starten
 
 `index.html` im Browser öffnen (Chrome, Edge, Firefox). Für die 3D-Simulation wird three.js aus dem Internet geladen.

@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const ACS = (window.ACS = window.ACS || {});
-  ACS.VERSION = 'V1.2.1'; // Programmversion (Kopfzeile, Demo-Banner)
+  ACS.VERSION = 'V1.3'; // Programmversion (Kopfzeile, Demo-Banner)
 
   // Partner, die eine Komponente / ein Teilprojekt / eine Ausbaustufe verantworten
   ACS.LEADS = [

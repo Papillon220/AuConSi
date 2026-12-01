@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AuConSi – Automated Construction Site</title>
+  <link rel="stylesheet" href="css/style.css?v=1.3">
+  <link rel="stylesheet" href="css/auconsi.css?v=1.3">
+  <script>/* Hell/Dunkel vor dem ersten Zeichnen setzen */ try { const t = JSON.parse(localStorage.getItem('acs-theme')); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* ignorieren */ }</script>
+</head>
+<body class="au">
+  <header class="app-header">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+        <rect x="3" y="23" width="15" height="5" rx="2.5" fill="currentColor"/>
+        <rect x="5" y="16" width="11" height="6" rx="1.5" fill="#f2b705"/>
+        <path d="M14 17 L22 8 L28 14" fill="none" stroke="#f2b705" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M26 13 L29 18 L25 19 Z" fill="currentColor"/>
+      </svg>
+      <span>AuConSi – Automated Construction Site</span>
+      <span class="brand-sub">Labor für vernetzte und projektbasierte Lehre</span>
+    </div>
+    <div class="head-right">
+      <a class="btn small" href="index.html" title="Planungswerkzeug AutoConSim mit Kosten, Timeline und Command Center">AutoConSim ↗</a>
+      <button class="btn small primary demo-btn" id="auDemoBtn" title="Alle Ausbaustufen nacheinander – Leertaste: weiter, Esc: Ende">▶ Demo</button>
+      <button class="btn small theme-btn" id="themeBtn" title="Darstellung: automatisch, hell oder dunkel">◐ Auto</button>
+      <div class="author">
+        <span class="author-name">Prof. Dr.-Ing. Frank Bender</span>
+        <span class="author-meta">DHBW Stuttgart · Letzte Änderung: <time class="last-modified">–</time> · <span class="version"></span></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="au-layout">
+    <!-- Links: Ausbaustufen -->
+    <aside class="au-stages" aria-label="Ausbaustufen">
+      <div class="au-col-head">
+        <h2>Ausbaustufen</h2>
+        <button class="btn small" id="auExpand" title="Alle Stufen auf- bzw. zuklappen">Alle aufklappen</button>
+      </div>
+      <ol class="st-list" id="auStageList"></ol>
+    </aside>
+
+    <!-- Mitte: Simulation -->
+    <section class="au-center">
+      <div class="toolbar au-toolbar">
+        <div class="au-now" id="auNow"></div>
+        <span class="spacer"></span>
+        <label class="chk"><input type="checkbox" id="auInsets" checked> Kamerafenster</label>
+        <label class="chk"><input type="checkbox" id="auLabelsChk" checked> Beschriftung</label>
+        <label class="inline-sel">Tempo <select id="auSpeed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+        <button class="btn small" id="auPause">⏸ Pause</button>
+      </div>
+      <div class="view-wrap au-view" id="auView">
+        <div class="labels" id="auLabels"></div>
+        <div class="callouts" id="auCallouts"></div>
+        <div class="hud" id="auHud"></div>
+        <div class="inset-lbls" id="auInsetLbls"></div>
+        <div class="au-intro" id="auIntro" hidden></div>
+        <div class="au-step" id="auStep" hidden>
+          <div class="as-top"><span class="as-tag" id="auStepTag"></span><span class="as-who" id="auStepWho"></span></div>
+          <div class="as-title" id="auStepTitle"></div>
+          <div class="as-cap" id="auStepCap"></div>
+          <div class="as-func"><span>Zu entwickeln</span><b id="auStepFunc"></b></div>
+          <div class="as-partner" id="auStepPartner" hidden><span>Duale Partner</span><b id="auStepPartnerText"></b></div>
+          <div class="as-lv" id="auStepLv"></div>
+          <div class="fz-bar"><div id="auStepBar"></div></div>
+          <div class="fz-hint">Klick oder Leertaste: weiter · Esc: Demo beenden</div>
+        </div>
+        <div class="au-finale" id="auFinale" hidden></div>
+      </div>
+    </section>
+
+    <!-- Rechts: Lehrveranstaltungen -->
+    <aside class="au-lv" aria-label="Verknüpfte Lehrveranstaltungen">
+      <div class="au-col-head">
+        <h2>Verknüpfte Lehrveranstaltungen</h2>
+        <button class="btn small" id="auMatrixBtn" title="Zuordnung Ausbaustufen × Lehrveranstaltungen">Matrix</button>
+      </div>
+      <div class="lv-kpis" id="auKpis"></div>
+      <ul class="lv-list" id="auLvList"></ul>
+      <p class="hint">● Lehrveranstaltung ist in dieser Ausbaustufe beteiligt. Maus darüber: Beitrag des Labors.</p>
+      <div class="au-partner" id="auPartner"></div>
+    </aside>
+  </main>
+
+  <dialog class="au-dialog" id="auMatrix">
+    <div class="card-head"><h3>Ausbaustufen × Lehrveranstaltungen</h3><button class="btn small" id="auMatrixClose">Schließen</button></div>
+    <div id="auMatrixBody"></div>
+  </dialog>
+  <div id="toast" class="toast"></div>
+
+  <!-- three.js (Internetverbindung erforderlich) -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script src="js/core.js?v=1.3"></script>
+  <script src="js/data.js?v=1.3"></script>
+  <script src="js/auconsi_data.js?v=1.3"></script>
+  <script src="js/sim.js?v=1.3"></script>
+  <script src="js/wl_cad.js?v=1.3"></script>
+  <script src="js/scene.js?v=1.3"></script>
+  <script src="js/auconsi.js?v=1.3"></script>
+</body>
+</html>
