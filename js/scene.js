@@ -1,9 +1,9 @@
 /* ==========================================================================
    AutoConSim – 3D-Szene (three.js r147): Labor, Sandkiste, Maschinen,
    Sensorvisualisierung, Hervorhebung von Komponenten, Kameras
-   Bagger: Geometrie angelehnt an JCB JS220 (1:12), Löffelumlenkung als
+   Bagger: Geometrie angelehnt an einen 22-t-Serienbagger (1:12), Löffelumlenkung als
    Koppelgetriebe (Schwinge + Lasche). Dumper: Knicklenker angelehnt an
-   Wacker Neuson DV90 (1:12), Kabine vorn, Mulde hinten (Rückwärtskippen).
+   einen 9-t-Serien-Dumper (1:12), Kabine vorn, Mulde hinten (Rückwärtskippen).
    Radlader: Hubgerüst aus CAD-Daten (js/wl_cad.js, vereinfachte STL), P-Kinematik.
    ========================================================================== */
 (function () {
@@ -211,7 +211,7 @@
       return l;
     }
 
-    // ---- Bagger (Geometrie angelehnt an JCB JS220, 1:12) -----------------------
+    // ---- Bagger (Geometrie angelehnt an einen 22-t-Serienbagger, 1:12) -----------------------
     buildExcavator(stage) {
       const yel = mat(0xf5b400, { roughness: 0.45, metalness: 0.15 });
       const dk = mat(0x2a2c30, { roughness: 0.7 }), steel = mat(0x8b9097, { metalness: 0.6, roughness: 0.35 }), chrome = mat(0xdfe3e8, { metalness: 0.9, roughness: 0.15 });
@@ -372,9 +372,9 @@
       shoes.instanceMatrix.needsUpdate = true;
     }
 
-    // ---- Dumper (Knicklenker angelehnt an Wacker Neuson DV90, 1:12) ---------------
+    // ---- Dumper (Knicklenker angelehnt an einen 9-t-Serien-Dumper, 1:12) ---------------
     buildDumper(id, color, stage) {
-      // Proportionen nach Seitenansicht DV90: Radstand 2,9 m, Räder Ø 1,3 m, Höhe 3,0 m, Breite 2,3 m (alle 1:12).
+      // Proportionen nach Seitenansicht des Vorbilds: Radstand 2,9 m, Räder Ø 1,3 m, Höhe 3,0 m, Breite 2,3 m (alle 1:12).
       // Knickgelenk bei x = 0. Kabine endet bei x = +0,07, Mulde beginnt bei x = -0,03 → bei vollem Knickwinkel bleibt Abstand.
       const body = mat(color, { roughness: 0.45, metalness: 0.12 }), dk = mat(0x2a2c30, { roughness: 0.7 }), steel = mat(0x8b9097, { metalness: 0.6, roughness: 0.35 });
       const gray = mat(0x55595f, { roughness: 0.6, metalness: 0.2 }), frameG = mat(0xa3a8ae, { roughness: 0.45, metalness: 0.3 });

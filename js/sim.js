@@ -12,9 +12,9 @@
   const { clamp, wrap, hypot } = ACS;
 
   const TAN_B = Math.tan((32 * Math.PI) / 180); // Schüttwinkel Split
-  // Bagger nach JCB JS220 (1:12): Ausleger 5,70 m, Stiel 2,90 m, Löffelradius 1,50 m, Auslegerfuß 1,98 m über Grund
+  // Bagger nach 22-t-Serienbagger (1:12): Ausleger 5,70 m, Stiel 2,90 m, Löffelradius 1,50 m, Auslegerfuß 1,98 m über Grund
   const GEO = (ACS.EXC_GEO = { OFF: 0.05, H0: 0.165, L1: 0.475, L2: 0.242, L3: 0.125 });
-  // Dumper nach Wacker Neuson DV90 (1:12): Knicklenker, Kabine vorn, Mulde hinten (Rückwärtskippen), Radstand ~2,9 m
+  // Dumper nach 9-t-Serien-Dumper (1:12): Knicklenker, Kabine vorn, Mulde hinten (Rückwärtskippen), Radstand ~2,9 m
   const DM = (ACS.DMP_GEO = { LW: 0.24, SKIP: -0.13, SKIP_H: 0.2, CAP: 3.6, VMAX: 0.3, DMAX: 0.655, SRATE: 1.0, L: 0.47, W: 0.19 });
   const BUCKET_CAP = 1.2; // Liter
   const SB = (ACS.SANDBOX = { x0: -3, x1: 3, z0: -2, z1: 2 });
