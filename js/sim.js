@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AutoConSim – Simulationskern (ohne Grafik)
+   AuConSim – Simulationskern (ohne Grafik)
    Modellbaustelle 6 × 4 m, Maßstab 1:12. Koordinaten: x nach rechts, z nach
    „unten“ in der Draufsicht, Gierwinkel θ: Vorwärtsrichtung (cos θ, sin θ).
    Bagger: Drehwerk + Ausleger/Stiel/Löffel mit hydraulischer Geschwindigkeits-

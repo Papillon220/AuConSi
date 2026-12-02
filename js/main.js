@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AutoConSim – Einstieg: Reiter, helle/dunkle Darstellung, Kopfzeile, Demo
+   AuConSim – Einstieg: Reiter, helle/dunkle Darstellung, Kopfzeile, Demo
    ========================================================================== */
 (function () {
   'use strict';

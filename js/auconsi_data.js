@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AuConSi – Automated Construction Site
+   AuConSite – Automated Construction Site
    Inhalte der Lehrvariante: verknüpfte Lehrveranstaltungen, Zuordnung zu den
    Ausbaustufen und Demo-Drehbuch mit den zu entwickelnden Funktionen.
    Ausbaustufen, Teilprojekte und Kompetenzen kommen aus js/data.js.
@@ -183,7 +183,7 @@
     fund: { name: 'Förderphase (geplant)' },
     after: { name: 'Zweite Kohorte, Evaluation & Transfer', text: 'Die nächste Kohorte durchläuft alle Ausbaustufen mit dem überarbeiteten Konzept; Auswertung, Veröffentlichung und Übertragung auf andere Studiengänge und Standorte.' },
   };
-  // Die Zeitplanung folgt fest den Vorgaben aus js/data.js (lokale Änderungen aus AutoConSim gelten hier nicht)
+  // Die Zeitplanung folgt fest den Vorgaben aus js/data.js (lokale Änderungen aus AuConSim gelten hier nicht)
   ACS.Plan.o = { comp: {}, task: {}, stage: {}, start: ACS.AU_PROJECT.start, budget: 0 };
 
   // Abschlussbild der Demo

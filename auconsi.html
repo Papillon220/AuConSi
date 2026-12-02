@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AuConSi – Automated Construction Site</title>
+  <title>AuConSite – Automated Construction Site</title>
   <link rel="stylesheet" href="css/style.css?v=1.3">
   <link rel="stylesheet" href="css/auconsi.css?v=1.3">
   <script>/* Hell/Dunkel vor dem ersten Zeichnen setzen */ try { const t = JSON.parse(localStorage.getItem('acs-theme')); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* ignorieren */ }</script>
@@ -17,11 +17,11 @@
         <path d="M14 17 L22 8 L28 14" fill="none" stroke="#f2b705" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M26 13 L29 18 L25 19 Z" fill="currentColor"/>
       </svg>
-      <span>AuConSi – Automated Construction Site</span>
+      <span>AuConSite – Automated Construction Site</span>
       <span class="brand-sub">Labor für vernetzte und projektbasierte Lehre</span>
     </div>
     <div class="head-right">
-      <a class="btn small" href="index.html" title="Planungswerkzeug AutoConSim mit Kosten, Timeline und Command Center">AutoConSim ↗</a>
+      <a class="btn small" href="index.html" title="Planungswerkzeug AuConSim mit Kosten, Timeline und Command Center">AuConSim ↗</a>
       <button class="btn small primary demo-btn" id="auDemoBtn" title="Alle Ausbaustufen nacheinander – Leertaste: weiter, Esc: Ende">▶ Demo</button>
       <button class="btn small theme-btn" id="themeBtn" title="Darstellung: automatisch, hell oder dunkel">◐ Auto</button>
       <div class="author">
@@ -48,6 +48,7 @@
         <div class="au-now" id="auNow"></div>
         <span class="spacer"></span>
         <label class="chk"><input type="checkbox" id="auInsets" checked> Kamerafenster</label>
+        <label class="chk" title="Karte des Command Centers neben den Kamerabildern"><input type="checkbox" id="auMapChk" checked> Lagebild</label>
         <label class="chk"><input type="checkbox" id="auLabelsChk" checked> Beschriftung</label>
         <label class="inline-sel">Tempo <select id="auSpeed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
         <button class="btn small" id="auPause">⏸ Pause</button>
@@ -56,6 +57,7 @@
         <div class="labels" id="auLabels"></div>
         <div class="callouts" id="auCallouts"></div>
         <div class="hud" id="auHud"></div>
+        <canvas class="au-map" id="auMap" hidden></canvas>
         <div class="inset-lbls" id="auInsetLbls"></div>
         <div class="au-intro" id="auIntro" hidden></div>
         <div class="au-step" id="auStep" hidden>
@@ -101,6 +103,7 @@
   <script src="js/sim.js?v=1.3"></script>
   <script src="js/wl_cad.js?v=1.3"></script>
   <script src="js/scene.js?v=1.3"></script>
+  <script src="js/map.js?v=1.3"></script>
   <script src="js/auconsi.js?v=1.3"></script>
 </body>
 </html>

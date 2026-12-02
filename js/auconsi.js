@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AuConSi – Automated Construction Site
+   AuConSite – Automated Construction Site
    Seite mit drei Spalten: Ausbaustufen (links), 3D-Simulation (Mitte) und
    verknüpfte Lehrveranstaltungen (rechts). Die Demo läuft die Stufen der Reihe
    nach ab, hält bei passenden Ereignissen an und erklärt die Fahrzeuge und die
@@ -16,13 +16,14 @@
     if (pre === 'drone') return 'drone';
     return pre === 'lab' ? 'lab' : pre;
   };
-  const INSET_NAMES = { exc: 'Kamera Bagger', d1: 'Kamera Dumper 1', d2: 'Kamera Dumper 2', drone: 'Drohnenkamera (Nadir)', ceil: 'Deckenkamera', chase: 'Verfolger Dumper 1' };
+  const INSET_NAMES = { map: 'Lagebild (Command Center)', exc: 'Kamera Bagger', d1: 'Kamera Dumper 1', d2: 'Kamera Dumper 2', drone: 'Drohnenkamera (Nadir)', ceil: 'Deckenkamera', chase: 'Verfolger Dumper 1' };
   const lvBadge = (id, cls = '') => { const l = ACS.lvById(id); return `<span class="lvb ${cls}" data-lv="${id}" title="${esc(l.name)}">${esc(l.code)}</span>`; };
   const lvName = (id) => ACS.lvById(id).name;
 
   let stage = ACS.store.get('au-stage', 3);
   if (!STAGE_IDS.includes(stage)) stage = 3;
-  let sim = null, scene = null, paused = false, speed = 1, showInsets = true, showLabels = true;
+  let sim = null, scene = null, paused = false, speed = 1, showInsets = true, showMap = true, showLabels = true;
+  const mapEl = $('#auMap');
   let insets = [], tween = null, lastFrame = 0, uiT = 0, monT = 0, obstaclesChanged = false;
   let expandAll = false, selLv = null;
   let step = null; // angezeigter Demo-Schritt { def, ctx, veh, items, t, dur }
@@ -383,12 +384,19 @@
     scene.controls.update();
     scene.update(sim, frozen || paused ? 0 : dtReal * speed, { sensors: true, paths: true, obstaclesChanged, pulse: dtReal });
     obstaclesChanged = false;
-    const rects = scene.render(showInsets && !frozen ? insets : []);
-    $('#auInsetLbls').innerHTML = rects.map((r) => `<div class="inset-lbl" style="left:${r.x}px;top:${r.y - 21}px">${INSET_NAMES[r.kind]}</div><div class="inset-frame" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`).join('');
+    const rects = scene.render(showInsets && !frozen ? insets : [], { map: showMap && !frozen });
+    $('#auInsetLbls').innerHTML = rects.map((r) => `<div class="inset-lbl" style="left:${r.x}px;top:${r.y - 21}px">${INSET_NAMES[r.kind]}</div>` + (r.kind === 'map' ? '' : `<div class="inset-frame" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>`)).join('');
+    placeMap(rects.find((r) => r.kind === 'map'));
     if ((monT += dtReal) > 0.5) { monT = 0; scene.drawMonitors(sim); }
     if (step) renderCallouts();
     renderLabels();
-    if ((uiT += dtReal) > 0.25) { uiT = 0; renderHUD(); }
+    if ((uiT += dtReal) > 0.25) { uiT = 0; renderHUD(); if (!mapEl.hidden) ACS.drawMap(mapEl, sim); }
+  }
+  // Lagebild (Karte des Command Centers) als Fenster rechts neben den Kamerabildern
+  function placeMap(r) {
+    const was = mapEl.hidden; mapEl.hidden = !r; if (!r) return;
+    const s = mapEl.style, w = r.w + 'px', h = r.h + 'px', l = r.x + 'px', t = r.y + 'px';
+    if (s.width !== w || s.height !== h || s.left !== l || s.top !== t || was) { Object.assign(s, { width: w, height: h, left: l, top: t }); ACS.drawMap(mapEl, sim); }
   }
 
   // ---------------------------------------------------------------------------
@@ -442,6 +450,7 @@
     $('#auDemoBtn').addEventListener('click', () => (demo.on || demo.finale ? stopDemo() : startDemo(0)));
     $('#auInsets').addEventListener('change', (e) => (showInsets = e.target.checked));
     $('#auLabelsChk').addEventListener('change', (e) => (showLabels = e.target.checked));
+    $('#auMapChk').addEventListener('change', (e) => (showMap = e.target.checked));
     $('#auSpeed').addEventListener('change', (e) => (speed = Number(e.target.value)));
     $('#auPause').addEventListener('click', () => { paused = !paused; updatePauseBtn(); });
     $('#auStep').addEventListener('click', () => endStep());
@@ -464,5 +473,5 @@
   });
 
   // für Tests in der Browser-Konsole
-  ACS.AuConSi = { sim: () => sim, scene: () => scene, demo, startDemo, stopDemo, step: () => step };
+  ACS.AuConSite = { sim: () => sim, scene: () => scene, demo, startDemo, stopDemo, step: () => step };
 })();

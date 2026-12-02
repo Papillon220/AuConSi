@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AutoConSim – Grundlagen: Namensraum, Hilfsfunktionen, Speicher, Ereignisse
+   AuConSim – Grundlagen: Namensraum, Hilfsfunktionen, Speicher, Ereignisse
    ========================================================================== */
 (function () {
   'use strict';

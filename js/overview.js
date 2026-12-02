@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AutoConSim – Reiter „Overview“: Vorhaben, Ausbaustufen, Lead, Kosten,
+   AuConSim – Reiter „Overview“: Vorhaben, Ausbaustufen, Lead, Kosten,
    Systemarchitektur und abgeleitete Timeline
    ========================================================================== */
 (function () {
@@ -238,8 +238,8 @@
       });
       root.addEventListener('mouseleave', () => ACS.tooltip.hide());
       // Export / Import / Zurücksetzen
-      ACS.$('#ovExport').addEventListener('click', () => ACS.download(`AutoConSim_Planung_${ACS.isoDate(new Date())}.json`, P.exportJSON()));
-      ACS.$('#ovCSV').addEventListener('click', () => ACS.download(`AutoConSim_Kosten_${ACS.isoDate(new Date())}.csv`, P.exportCSV(), 'text/csv'));
+      ACS.$('#ovExport').addEventListener('click', () => ACS.download(`AuConSim_Planung_${ACS.isoDate(new Date())}.json`, P.exportJSON()));
+      ACS.$('#ovCSV').addEventListener('click', () => ACS.download(`AuConSim_Kosten_${ACS.isoDate(new Date())}.csv`, P.exportCSV(), 'text/csv'));
       ACS.$('#ovImport').addEventListener('click', () => ACS.$('#ovFile').click());
       ACS.$('#ovFile').addEventListener('change', (e) => {
         const f = e.target.files[0]; if (!f) return;

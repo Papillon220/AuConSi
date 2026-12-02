@@ -1,4 +1,4 @@
-# AutoConSim
+# AuConSim
 
 Planungs- und Simulationswerkzeug für das Labor **„Automatisierte mobile Arbeitsmaschinen“** – DHBW Stuttgart mit dualen Partnern.
 
@@ -23,15 +23,15 @@ Ein hydraulischer Raupenbagger und autonome Dumper im Maßstab 1:12 arbeiten auf
   - „Komponenten an Bord“: Maus darüber hebt das Bauteil im Modell hervor, Klick erklärt es.
   - **Demo**: „▶ Demo Stufe n“ zeigt den Betrieb einer Stufe; „▶ Demo“ in der Kopfzeile läuft alle Stufen nacheinander durch. Bei bestimmten Ereignissen friert die Simulation ein, die beteiligten Komponenten werden hervorgehoben und beschrieben (Klick oder Leertaste: weiter, Esc: Ende).
 
-## AuConSi – Automated Construction Site (`auconsi.html`)
+## AuConSite – Automated Construction Site (`auconsi.html`)
 
-„AuConSi – Automated Construction Site“: Labor für vernetzte und projektbasierte Lehre. Variante für Präsentationen und Förderanträge zu innovativer Lehre. Sie zeigt, wie das Labor elf Lehrveranstaltungen verknüpft: Simulationstechnik, Model-based Systems Engineering (MBSE), Regelungstechnik, Robotik, Automationssysteme, Bussysteme, KI / Machine Learning, Projektmanagement, Elektronik, Microcomputertechnik (MCT) und Messtechnik.
+„AuConSite – Automated Construction Site“: Labor für vernetzte und projektbasierte Lehre. Variante für Präsentationen und Förderanträge zu innovativer Lehre. Sie zeigt, wie das Labor elf Lehrveranstaltungen verknüpft: Simulationstechnik, Model-based Systems Engineering (MBSE), Regelungstechnik, Robotik, Automationssysteme, Bussysteme, KI / Machine Learning, Projektmanagement, Elektronik, Microcomputertechnik (MCT) und Messtechnik.
 
 - **Links**: Ausbaustufen S0–S5 mit Titel, Aufgaben (Teilprojekte), Kompetenzen, Ergebnis und Kürzeln der beteiligten Lehrveranstaltungen. Klick auf eine Stufe lädt sie in die Simulation.
-- **Mitte**: 3D-Simulation der jeweiligen Stufe mit Kamerafenstern.
+- **Mitte**: 3D-Simulation der jeweiligen Stufe mit Kamerafenstern und rechts daneben dem **Lagebild** (Karte des Command Centers wie im Reiter „Simulation“, gemeinsamer Code in `js/map.js`; abschaltbar über „Lagebild“).
 - **Rechts**: Lehrveranstaltungen mit Beteiligung je Stufe (0–5) und Beitrag des Labors; „Matrix“ zeigt Stufen × Lehrveranstaltungen.
 - **Projektphasen**: Projektstart 05/2027. Alles vor dem geplanten Förderbeginn (04/2028) ist **Vorarbeit** in Zusammenarbeit mit dualen Partnern bzw. aus Eigenmitteln der Studiengänge, danach folgt die **Förderphase (geplant)** bis 03/2030 mit zweiter Kohorte, Evaluation und Transfer. Ausgewiesen im Zeitstrahl links, je Stufe (Zeitraum, Phase), bei gemischten Stufen je Aufgabe, in der Matrix und in der Demo. Konfiguration: `ACS.AU_PROJECT` in `js/auconsi_data.js`.
-- **Duale Partner**: je Stufe ein Kasten mit dem Beitrag der Partner, Kennzeichnung „Partner“ an Teilprojekten unter Leitung eines dualen Partners, Karte „Duale Partner wirken mit“ rechts, Partnerzeile in Demo-Schritten, Matrix und Abschlussbild. Partner werden ohne Firmennamen genannt, Sensoren herstellerneutral als IMU – in AuConSi und AutoConSim.
+- **Duale Partner**: je Stufe ein Kasten mit dem Beitrag der Partner, Kennzeichnung „Partner“ an Teilprojekten unter Leitung eines dualen Partners, Karte „Duale Partner wirken mit“ rechts, Partnerzeile in Demo-Schritten, Matrix und Abschlussbild. Partner werden ohne Firmennamen genannt, Sensoren herstellerneutral als IMU – in AuConSite und AuConSim.
 - **▶ Demo**: läuft S0 → S5 ab und hebt die Stufe links hervor. Bei passenden Ereignissen hält die Simulation an: Bauteile werden im Modell markiert, eine Karte erklärt das Fahrzeug, die **zu entwickelnde Funktion** und die beteiligten Lehrveranstaltungen (links und rechts mit hervorgehoben). Zwischen den Schritten läuft die Simulation im Zeitraffer. Am Ende fasst ein Abschlussbild alles zusammen. Leertaste/Klick: weiter, →/←: nächste/vorige Stufe, Esc: Ende.
 - Direktlinks: `auconsi.html#demo` (Demo ab S0), `#demo3` (Demo ab S3), `#s2` (Stufe 2).
 - Inhalte: `js/auconsi_data.js` (Lehrveranstaltungen, Zuordnung zu den Stufen, Demo-Drehbuch); Stufen, Teilprojekte und Kompetenzen kommen aus `js/data.js`.

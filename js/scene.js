@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AutoConSim – 3D-Szene (three.js r147): Labor, Sandkiste, Maschinen,
+   AuConSim – 3D-Szene (three.js r147): Labor, Sandkiste, Maschinen,
    Sensorvisualisierung, Hervorhebung von Komponenten, Kameras
    Bagger: Geometrie angelehnt an einen 22-t-Serienbagger (1:12), Löffelumlenkung als
    Koppelgetriebe (Schwinge + Lasche). Dumper: Knicklenker angelehnt an
@@ -872,13 +872,16 @@
       } else return false;
       c.updateProjectionMatrix(); return true;
     }
-    // Hauptansicht und bis zu vier Kamerafenster nebeneinander (unten links)
-    render(insets) {
+    // Hauptansicht und bis zu vier Kamerafenster nebeneinander (unten links).
+    // opt.map: rechts daneben einen Platz für das Lagebild freihalten (Seitenverhältnis 6:4 + Rand);
+    // er wird als Rechteck { kind: 'map' } zurückgegeben und von der Seite selbst gezeichnet.
+    render(insets, opt = {}) {
       const r = this.renderer, el = r.domElement, w = el.clientWidth, h = el.clientHeight;
       r.setScissorTest(false); r.setViewport(0, 0, w, h); r.render(this.scene, this.camera);
       const list = (insets || []).filter((k) => (k !== 'drone' || this.dr3) && (k !== 'd2' || (this.d3 && this.d3.d2)));
-      if (!list.length) return [];
-      const n = list.length, gap = 8, iw = Math.round(Math.min(330, (w - 24 - (n - 1) * gap) / n)), ih = Math.round(iw * 0.62);
+      if (!list.length && !opt.map) return [];
+      const MAP = 0.62 * 1.5, slots = list.length + (opt.map ? MAP : 0), gaps = list.length - 1 + (opt.map && list.length ? 1 : 0);
+      const gap = 8, iw = Math.round(Math.min(330, (w - 24 - gaps * gap) / slots)), ih = Math.round(iw * 0.62);
       const hlv = this.hl.map((x) => x.helper.visible); this.hl.forEach((x) => (x.helper.visible = false));
       const rects = [];
       list.forEach((kind, i) => {
@@ -890,6 +893,7 @@
       });
       r.setScissorTest(false);
       this.hl.forEach((x, i) => (x.helper.visible = hlv[i]));
+      if (opt.map) { const x = 12 + list.length * (iw + gap); rects.push({ kind: 'map', x, y: h - 12 - ih, w: Math.round(ih * 1.5), h: ih }); }
       return rects;
     }
   }

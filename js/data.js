@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AutoConSim – Projektdaten: Ausbaustufen, Komponenten & Kosten, Teilprojekte,
+   AuConSim – Projektdaten: Ausbaustufen, Komponenten & Kosten, Teilprojekte,
    Kompetenzen, Komponentenbeschreibungen für die 3D-Ansicht und Planungsmodell
    (Preise sind Schätzwerte netto, im Reiter „Overview“ editierbar)
    ========================================================================== */
@@ -309,7 +309,7 @@
       });
       return out;
     },
-    exportJSON() { return JSON.stringify({ app: 'AutoConSim', version: ACS.VERSION, saved: new Date().toISOString(), plan: this.o }, null, 2); },
+    exportJSON() { return JSON.stringify({ app: 'AuConSim', version: ACS.VERSION, saved: new Date().toISOString(), plan: this.o }, null, 2); },
     importJSON(txt) {
       const d = JSON.parse(txt); if (!d.plan) throw new Error('Keine Planungsdaten');
       this.o = d.plan; this.save(); this.load();

@@ -1,8 +1,8 @@
 /* ==========================================================================
-   AuConSi – Automated Construction Site (ergänzt css/style.css)
+   AuConSite – Automated Construction Site (ergänzt css/style.css)
    Drei Spalten: Ausbaustufen | 3D-Simulation | Lehrveranstaltungen
    ========================================================================== */
-/* Farbe der dualen Partner (wie Lead-Farbe der Partner in AutoConSim) */
+/* Farbe der dualen Partner (wie Lead-Farbe der Partner in AuConSim) */
 .au { --partner: #c4511f; --partner-wash: #fbeee7; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .au { --partner: #f08a5d; --partner-wash: #3a261d; } }
 :root[data-theme="dark"] .au { --partner: #f08a5d; --partner-wash: #3a261d; }
@@ -193,3 +193,7 @@ body.demo-on .lv:not(.stage):not(.hot) { opacity: 0.55; }
   .brand-sub { display: none; }
   .af-grid { grid-template-columns: 1fr 1fr; }
 }
+
+/* Lagebild neben den Kamerafenstern (Position setzt js/auconsi.js) */
+.au-map { position: absolute; z-index: 2; border-radius: 3px; background: var(--hud); border: 1px solid rgba(255, 255, 255, 0.55); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); pointer-events: none; }
+.au-map[hidden] { display: none; }
